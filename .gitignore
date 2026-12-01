@@ -6,3 +6,4 @@ coverage/
 .dsh/
 # Read-only upstream reference clones (see AGENTS.md): never shipped, never published.
 upstream/
+.tmp/
