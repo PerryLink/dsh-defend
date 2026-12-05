@@ -18,7 +18,8 @@
 import { Context } from '@deepseek-ai/cordis'
 import Include from '@deepseek-ai/cordis-plugin-include'
 import Loader from '@deepseek-ai/cordis-plugin-loader'
-import { SessionId } from '@deepseek-ai/dsh-session'
+import { buildSessionHeader, checkSessionLog, SessionId } from '@deepseek-ai/dsh-session'
+import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
 import { createRequire } from 'node:module'
 import { dirname, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -65,7 +66,7 @@ try {
   await ctx.loader.await()
   rethrowFirstFailedRow()
 
-  const session = ctx.sessions.create(SessionId('dsh-defend-loader-runner'))
+  const session = createSession(ctx, SessionId('dsh-defend-loader-runner'))
   const agent = /** @type {any} */ ({
     id: session.id,
     options: { provider: 'deepseek', model: 'demo-model' },
@@ -87,7 +88,7 @@ try {
   if (commands.find(entry => entry.name === 'defend') === undefined) {
     throw new Error('Loader composition: /defend command is missing from the commands registry')
   }
-  const toolNames = ctx.tools.schemas().map(schema => schema.name)
+  const toolNames = ctx.tools.getAll().map(tool => tool.name)
   if (toolNames.includes('defend_report')) {
     throw new Error('Loader composition: defend_report tool present despite registerTool: false (config not applied)')
   }
@@ -109,6 +110,25 @@ try {
   process.exit(1)
 } finally {
   await ctx.fiber.dispose()
+}
+
+/**
+ * Create a live, store-owned Session on the alpha.4 Session API.
+ * Alpha.4 removed `ctx.sessions.create`; array-backed data handed to
+ * `ctx.sessions.prepare` plus the fiber-owned enter/announce pair keeps the
+ * old synchronous create + `session/created` semantics (B-SESSION-RESEARCH R6).
+ * @param {import('@deepseek-ai/cordis').Context} targetCtx - context owning the `SessionStore`.
+ * @param {import('@deepseek-ai/dsh-session').SessionId} id - explicit session id.
+ * @returns {import('@deepseek-ai/dsh-session').Session} the entered session.
+ */
+function createSession(targetCtx, id) {
+  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'))
+  const session = targetCtx.sessions.prepare(data, { mode: 'create' })
+  targetCtx.effect(function* () {
+    yield targetCtx.sessions.enter(session)
+    targetCtx.sessions.announce(session)
+  }, 'loader-runner: createSession')
+  return session
 }
 
 /**

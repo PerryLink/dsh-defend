@@ -24,9 +24,15 @@ const builtEntry = join(repositoryRoot, 'lib', 'index.js')
 /** One cordis.yml: real service rows, then the plugin row with config. */
 function configFor(pluginRow: string, configLines: string[] = []): string {
   return [
-    "- name: '@deepseek-ai/dsh-session'",
+    "- id: session",
+    "  name: '@deepseek-ai/dsh-session-store'",
+    "- id: session-data-persisted",
+    "  name: '@deepseek-ai/dsh-session-data-persisted'",
+    "- id: session-projection",
+    "  name: '@deepseek-ai/dsh-session-projection'",
     "- name: '@deepseek-ai/dsh-system-prompt'",
     "- name: '@deepseek-ai/dsh-tools'",
+    "- name: '@deepseek-ai/dsh-tool-registry-native'",
     "- name: '@deepseek-ai/dsh-commands'",
     `- name: ${JSON.stringify(pluginRow)}`,
     ...(configLines.length > 0 ? ['  config:', ...configLines.map(line => `    ${line}`)] : []),
@@ -77,6 +83,8 @@ describe('Loader composition (built entry)', () => {
     expect(summary.tools).not.toContain('defend_report')
   })
 
+  // Three independent Loader processes; alpha.4 cold starts run ~4s each, so
+  // the suite default 20s would time out before the third case reports.
   it('rejects invalid config through the Loader for the expected reason', () => {
     const entryUrl = pathToFileURL(builtEntry).href
     const cases = [
@@ -103,18 +111,20 @@ describe('Loader composition (built entry)', () => {
     // config rejection. Asserting the LOADER's reason keeps the regression
     // loud.
     //
-    // This repo resolves `cordis-plugin-loader@1.0.6-alpha.1` (2026-10-04,
-    // the 0.2.1-alpha.1 host line), where `Loader.await()` no longer carries
-    // the failure surface `1.0.3`/`1.0.4` had: its body only drains
-    // `_initTask || fiber.inertia` and returns, so a rejected row does not make
-    // it throw — the negation then exits 1 on the downstream
+    // The 0.2.1-alpha.1 host line resolved `cordis-plugin-loader@1.0.6-alpha.1`
+    // (2026-10-04), where `Loader.await()` no longer carried
+    // the failure surface `1.0.3`/`1.0.4` had: its body only drained
+    // `_initTask || fiber.inertia` and returned, so a rejected row did not make
+    // it throw — the negation then exited 1 on the downstream
     // `/defend command is missing from the commands registry` symptom instead
     // of the loader's own `- $.enabled expected boolean but got yes`. That is
     // exactly why `scripts/loader-runner.mjs` walks `ctx.loader.entries()` and
     // re-throws the first `FiberState.FAILED` row's logged error
     // (`rethrowFirstFailedRow`); the reason below therefore comes from the
     // loader again, not from this suite's own registry assertion.
-  })
+    // 1.2.0-alpha.3 keeps the same no-throw shape (`Promise.allSettled`), so the
+    // walk below remains load-bearing.
+  }, 60_000)
 
   it('rejects a default export through the Loader with the missing-inject reason', () => {
     const wrapper = join(temporaryRoot, 'default-export.mjs')
