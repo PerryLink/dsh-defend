@@ -10,8 +10,9 @@
     "block/ask"
   ],
   "rules": {
-    "total": 51,
-    "ported": 50,
+    "total": 62,
+    "ported": 51,
+    "extended": 11,
     "local_predicates": 1
   },
   "benchmark": {

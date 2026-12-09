@@ -11,7 +11,11 @@
 
 Rules decide the known. Interception decides the rest — and everything is audited.
 
-Last verified on DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-05).
+**Division of labor first: destructive operations belong to the official sandbox; injection and secrets belong here.**
+
+The DeepSeek Harness official sandbox and approval system own the execution-side delete gate; this package does not replace them and does not take execution authority. The detection layer covers the content risk the sandbox does not: **prompt injection / jailbreak** is identified before it reaches the model, and **secrets / credentials** are intercepted in tool arguments and tool results. Decisions still land on the official seams (deny / ask / block). The recursive-delete guard bundled here is a supplement ahead of the sandbox, not a second execution authority.
+
+Last verified on DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-09).
 
 [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
@@ -60,27 +64,6 @@ Rules decide the known. Interception decides the rest — and everything is audi
 
 *Detection pipeline: three seams converge on one scan core; every hit goes through allow / ask / block, and every verdict leaves one sanitized event.*
 
-## Maintenance status: 🧊 FROZEN
-
-> **Frozen on 2026-10-05. No new features.** This package still works, and it is not retired — but it no longer receives feature work. Only a genuine breakage will be fixed.
-
-Maintainers treat this capability as one where **the ecosystem has converged on a more widely adopted implementation**, so effort has moved elsewhere. The comparison below was measured on 2026-10-05 and is recorded so nobody has to redo it.
-
-| | package | weekly downloads |
-|---|---|---|
-| **this package** | `dsh-defend` | 937 |
-| more widely adopted implementation | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
-
-**Why it is the mainstream choice.** `cc-safety-net` provides blocks destructive commands and secret-file access as a coding-agent CLI hook.
-
-**Compatibility.** declares no dsh peers, so the compatibility guard never blocks it.
-
-**What this package still does that the alternatives do not.** this package's differentiators are the Aho-Corasick pattern engine ported from the prompt-injection / jailbreak / secret-leaker asset sets, three-way allow/ask/block interception on user messages, tool arguments AND tool results, and sanitized defend/* session audit events. The rival above is narrower (destructive commands and secret files) but is adopted an order of magnitude more widely.
-
-👉 **For new work, cc-safety-net is the mainstream choice for the destructive-command gate; dsh-defend is still the broader detector.** Existing installs keep working unchanged; nothing is being removed.
-
-*Full evidence, including the host-version compatibility matrix: `dsh-plugin-supersession-review-20261005.md`.*
-
 ## Comparison
 
 ![Measured comparison chart for dsh-defend](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
@@ -91,7 +74,7 @@ Maintainers treat this capability as one where **the ecosystem has converged on 
 
 | Surface | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.2-rc.4` (verified 2026-11-18; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.2-0 <0.3.0`). On this line `Session.append`'s third argument exists only for surface-eligible event types and is a `SurfaceIntent`, so the non-surface `defend/detection` type still cannot stamp the `ignorable` marker: session-log audit stays fail-closed-disabled and `/defend` renders that state explicitly. Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper so sessions written before the upgrade still scan. Verified 2026-11-18 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verified 2026-12-09; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-09 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | Platforms | All (pure host; no native code, no network) |
 | Model | Any (detection runs before content reaches the model) |
@@ -101,7 +84,7 @@ Maintainers treat this capability as one where **the ecosystem has converged on 
 `dsh-defend` puts two independent layers in front of the agent:
 
 1. **Destructive-delete guard** — the executable form of the 8·14/8·16 postmortem lesson. On `tools/pre-execute`, recursively deleting shell commands are refused unless **every** target is an explicit absolute path inside the session workspace and outside the protected prefixes (home config, `.dsh`/`.claude`, system directories). Dry-run markers (`-WhatIf`, `--dry-run`, `git clean -n`) pass, because they are exactly the check the lesson demands.
-2. **Detection layer** — ported from four upstream assets (all Apache-2.0, see THIRD_PARTY_NOTICES.md): 25 Prompt-Injection-Payloads rules, 25 Jailbreak-Detector patterns through a pure-TypeScript Aho-Corasick automaton, 12 secret grammars from Secret-Key-Leaker-Detect plus the issuers' public references, and the Prompt-Attack-Dataset kept verbatim as the regression benchmark.
+2. **Detection layer** — ported from four upstream assets (all Apache-2.0, see THIRD_PARTY_NOTICES.md): 25 Prompt-Injection-Payloads rules, 25 Jailbreak-Detector patterns through a pure-TypeScript Aho-Corasick automaton, 12 secret grammars from Secret-Key-Leaker-Detect plus the issuers' public references (62 rules total), and the Prompt-Attack-Dataset kept verbatim as the regression benchmark.
 
 Three interception points, one decision model each:
 
@@ -118,9 +101,30 @@ inbound message ── agent/pre-step ── scan ── clean → next()/enter
 tool arguments ── tools/pre-execute ── scan ── allow → next()
 tool results   ── tools/post-execute ── scan ── block → feedback
                                   │
-                                  └─ defend/detection audit (rule id, family,
-                                     severity, decision — never matched text)
+                                  └─ plugin:dsh-defend/detection audit
+                                     (rule id, family, severity, decision — never matched text)
 ```
+
+## Maintenance status: 🧊 FROZEN
+
+> **Frozen on 2026-10-05. No new features.** This package still works, and it is not retired — but it no longer receives feature work. Only a genuine breakage will be fixed.
+
+Maintainers treat this capability as one where **the ecosystem has converged on a more widely adopted implementation**, so effort has moved elsewhere. The comparison below was measured on 2026-10-05 and is recorded so nobody has to redo it.
+
+| | package | weekly downloads |
+|---|---|---|
+| **this package** | `dsh-defend` | 937 |
+| more widely adopted implementation | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
+
+**Why it is the mainstream choice.** `cc-safety-net` provides blocks destructive commands and secret-file access as a coding-agent CLI hook.
+
+**Compatibility.** declares no dsh peers, so the compatibility guard never blocks it.
+
+**What this package still does that the alternatives do not.** this package's differentiators are the Aho-Corasick pattern engine ported from the prompt-injection / jailbreak / secret-leaker asset sets, three-way allow/ask/block interception on user messages, tool arguments AND tool results, and sanitized plugin:dsh-defend/detection session audit records. The rival above is narrower (destructive commands and secret files) but is adopted an order of magnitude more widely.
+
+👉 **For new work, cc-safety-net is the mainstream choice for the destructive-command gate; dsh-defend is still the broader detector.** Existing installs keep working unchanged; nothing is being removed.
+
+*Full evidence, including the host-version compatibility matrix: `dsh-plugin-supersession-review-20261005.md`.*
 
 ## Quick start
 
@@ -199,15 +203,15 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). An id
 | `action` | `deny` | Destructive-delete guard action (`deny` / `ask`) |
 | `toolNames` | `['bash','persistent-bash','terminal-bash']` | Tool names whose command arguments the guard reviews |
 | `detection.enabled` | `true` | Detection-layer switch |
-| `detection.maxScanChars` | `10000` | Scan cap per interception (head only) |
+| `detection.maxScanChars` | `160000` | Scan cap per scan; over-limit input is truncated and the injection action tier decides ask/block instead of passing silently |
 | `detection.normalizeUnicode` | `true` | NFKC-normalize text before scanning (blocks lookalike-Unicode bypass) |
 | `detection.secretMinEntropy` | `3.0` | Minimum Shannon entropy (bits/char) to admit a secret regex hit; `0` disables |
 | `detection.injectionAction` | `ask` | Injection family: `allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | Jailbreak family: `allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | Secret family: `allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | Critical secrets always block regardless of `secretAction` |
-| `detection.audit` | `true` | Write `defend/detection` session audit events |
-| `detection.allowUnmarkedAudit` | `false` | Keep writing session audit on hosts whose `Session.append` predates the `ignorable` marker (every released line so far, the `0.2.x` prereleases included) or that fail-closed on unknown event types (host `0.1.2-rc.1`+), accepting the unresumable-session hazard |
+| `detection.audit` | `true` | Write `plugin:dsh-defend/detection` session audit records (0.2.3+) |
+| `detection.allowUnmarkedAudit` | `false` | Legacy `0.1.x` / `0.2.0`–`0.2.2` hosts only: keep writing the old `defend/detection` audit without a marker-capable API, accepting the unresumable-session hazard. 0.2.3+ uses plugin records automatically |
 | `detection.maxReportEntries` | `200` | In-memory report ring-buffer cap |
 | `registerCommand` | `true` | Register the `/defend` command |
 | `registerTool` | `true` | Register the `defend_report` tool |
@@ -226,21 +230,21 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). An id
 
 - **Permissions**: ask decisions ride the official approval seam; nothing is re-implemented or bypassed. The plugin declares `session:append` and `network:none` in its workshop manifest.
 - **Data**: nothing is stored on disk; the report ring buffer is in-memory and bounded. No network requests, no subprocesses.
-- **Session log**: `defend/detection` events carry rule id, family, category, severity, secret type, decision, and scan facts — matched text never reaches the log, and secret matches are type-only by construction.
+- **Session log**: `plugin:dsh-defend/detection` records carry rule id, family, category, severity, secret type, decision, and scan facts — matched text never reaches the log, and secret matches are type-only by construction.
 
 ## Security boundaries
 
 - **Detection, not enforcement.** The guard and the detection layer only produce deny/ask/block decisions on official seams; the sandbox and approval systems remain the enforcement authorities.
 - **Fail closed.** Missing approval answerer, missing session, or a missing services surface degrades to the strictest decision — never to silent pass-through.
 - **No content leaves the process.** Scanning is local; audit events are sanitized; secrets are never logged, displayed, or reported.
-- **Bounded work.** Scan caps, one match per rule, and ring-buffer bounds keep hostile inputs from consuming unbounded resources.
+- **Bounded work.** A scan cap (`detection.maxScanChars`, default 160000), one match per rule, and ring-buffer bounds keep hostile inputs from consuming unbounded resources; **an over-limit input never passes silently** — the uncovered tail follows the injection action tier (ask/block).
 
 ## Known limitations
 
 - **Detection gaps.** The rule library catches the ported vocabularies and their tolerant variants; novel phrasing, lookalike-Unicode encodings (NFKC normalization is tracked as future work), and multi-step attacks can evade it. The benchmark pins the measured floor (27/28 on the upstream dataset) so regressions are visible.
 - **No model-level verdicts.** `dsh-defend` is deterministic; it never calls a model and cannot judge novel intent.
 - **Message rejection is silent.** `agent/pre-step` reject carries no reason to the model (the seam has no reason field); the audit event records the rule facts.
-- **Session audit and the `ignorable` marker.** Audit appends request the envelope's `ignorable: true` marker so any harness build can load the log. Every released harness line so far (`0.1.0-rc.1`–`0.1.0-rc.8`, `0.1.1-rc.1`–`0.1.1-rc.2`, and the `0.2` corridor — re-verified 2026-11-18 against the published `0.2.2-rc.4`, whose `append(type, data, ...opts)` reads only `sourceEventSeqs`/`surfaceOp` out of the options bag and builds the envelope as `{ type, seq, time, data }`) silently drops it — the event lands unmarked and makes the session unresumable on stricter builds; host `0.1.2-rc.1` retains the envelope field for stored-log read compatibility only, but `Session.append` still cannot stamp it and the read path rejects unmarked unknown event types (`defend/detection` is not registered), so writing there also makes the session unloadable. dsh-defend therefore decides BEFORE the first append (peer-version pre-check; unresolvable versions fail closed) and disables session-log audit with a one-time warning; the `0.2.x` **prereleases** are classified unmarked up front for exactly that reason, while a stable `0.2.x` still falls back to the append probe. Set `detection.allowUnmarkedAudit: true` to opt back in. See [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
+- **Session audit and the `ignorable` marker.** Since 0.4.0, audit on `0.2.3+` hosts is written as the plugin record `plugin:dsh-defend/detection`: the host's `appendPluginRecord` stamps `ignorable: true` at commit, so strict readers skip the unknown record instead of refusing the log (re-verified 2026-12-09 against the installed `0.2.3-alpha.4`: the record carries the marker and `checkSessionLog` reconstructs the log). `Session.append` on those lines still drops the options bag, so the old `defend/detection` path is no longer the default write; `0.1.x` and `0.2.0`–`0.2.2` have no marker-capable API and stay fail-closed-disabled before the first append unless `detection.allowUnmarkedAudit: true` explicitly accepts the hazard. **Migration note:** `defend/detection` events written before 0.4.0 keep their old type and are never rewritten, and new builds no longer write that type; strict hosts read old logs containing unmarked events exactly as before. See [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
 
 ## Development
 
@@ -248,7 +252,7 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). An id
 pnpm install        # node ^22.19 || >=24
 pnpm run typecheck  # tsc: src + tests against the local harness checkout
 pnpm run typecheck:ci  # tsc against the published 0.1.7-rc.2 types (no paths)
-pnpm test           # vitest: 101 tests, 9 suites (detection benchmark incl.)
+pnpm test           # vitest: 112 tests, 10 suites (detection benchmark + rule-inventory check incl.)
 pnpm run build      # tsdown bundle + tsc declarations (lib/)
 pnpm run verify:self-contained  # dependency specs resolve from the registry
 pnpm run verify:artifacts       # built ESM face + shipped files present

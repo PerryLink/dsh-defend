@@ -93,7 +93,7 @@ Este plugin faz parte da [família de plugins DSH](https://github.com/PerryLink)
 
 | Superfície | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.2-rc.4` (verificado em 2026-11-18; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.2-0 <0.3.0`). Nesta linha o terceiro argumento de `Session.append` existe apenas para tipos de superfície e é um `SurfaceIntent`, então o tipo não-superfície `defend/detection` continua sem poder estampar o marcador `ignorable`: a auditoria do log de sessão permanece desabilitada fail-closed e o `/defend` mostra esse estado explicitamente. O formato de sessão V4 não tem mais bloco de conteúdo `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado, de modo que sessões gravadas antes da atualização continuam sendo analisadas. Verificado em 2026-11-18 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4` (verificado em 2026-12-09; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-09 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | Plataformas | Todas (somente host; sem código nativo, sem rede) |
 | Modelo | Qualquer (a detecção ocorre antes de o conteúdo chegar ao modelo) |
@@ -188,15 +188,15 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 | `action` | `deny` | Ação da guarda de exclusão destrutiva (`deny` / `ask`) |
 | `toolNames` | `['bash','persistent-bash','terminal-bash']` | Ferramentas cujos argumentos a guarda revisa |
 | `detection.enabled` | `true` | Interruptor da camada de detecção |
-| `detection.maxScanChars` | `10000` | Limite de escaneamento por interceptação (somente a cabeça) |
+| `detection.maxScanChars` | `160000` | Limite de escaneamento por varredura; acima do limite o texto é truncado e o nível de ação de injeção decide ask/block em vez de deixar passar silenciosamente |
 | `detection.normalizeUnicode` | `true` | Normalizar NFKC o texto antes de escanear (bloqueia o bypass de Unicode lookalike) |
 | `detection.secretMinEntropy` | `3.0` | Entropia de Shannon mínima (bits/caractere) para admitir um acerto de segredo; `0` desativa |
 | `detection.injectionAction` | `ask` | Família injeção: `allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | Família jailbreak: `allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | Família segredos: `allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | Segredos critical sempre bloqueiam, independente de `secretAction` |
-| `detection.audit` | `true` | Gravar eventos de auditoria `defend/detection` |
-| `detection.allowUnmarkedAudit` | `false` | Continuar gravando auditoria de sessão em hosts cujo `Session.append` é anterior ao marcador `ignorable` (todas as linhas publicadas até agora), aceitando o risco de sessões irrecuperáveis |
+| `detection.audit` | `true` | Gravar registros de auditoria de sessão `plugin:dsh-defend/detection` (0.2.3+) |
+| `detection.allowUnmarkedAudit` | `false` | Apenas hosts legados `0.1.x` / `0.2.0`–`0.2.2`: continuar gravando a auditoria antiga `defend/detection` sem API de marcação, aceitando o risco de sessões irrecuperáveis. 0.2.3+ usa registros de plugin automaticamente |
 | `detection.maxReportEntries` | `200` | Limite do buffer circular em memória |
 | `registerCommand` | `true` | Registrar o comando `/defend` |
 | `registerTool` | `true` | Registrar a ferramenta `defend_report` |
@@ -215,21 +215,21 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 
 - **Permissões**: decisões `ask` seguem a costura oficial de aprovação; nada é reimplementado ou contornado. O plugin declara `session:append` e `network:none` no seu manifesto de workshop.
 - **Dados**: nada é gravado em disco; o buffer circular do relatório vive em memória e é limitado. Sem requisições de rede, sem subprocessos.
-- **Registro de sessão**: eventos `defend/detection` carregam id da regra, família, categoria, severidade, tipo de segredo, decisão e fatos do escaneamento — texto coincidente nunca chega ao registro, e correspondências de segredos são somente-tipo por construção.
+- **Registro de sessão**: registros `plugin:dsh-defend/detection` carregam id da regra, família, categoria, severidade, tipo de segredo, decisão e fatos do escaneamento — texto coincidente nunca chega ao registro, e correspondências de segredos são somente-tipo por construção.
 
 ## Limites de segurança
 
 - **Detecção, não execução.** A guarda e a camada de detecção apenas produzem decisões deny/ask/block nas costuras oficiais; o sandbox e os sistemas de aprovação continuam sendo a autoridade de execução.
 - **Falha fechada.** Sem respondedor de aprovação, sem sessão ou sem superfície de serviços, degrada para a decisão mais estrita — nunca para o repasse silencioso.
 - **Nenhum conteúdo sai do processo.** O escaneamento é local; eventos de auditoria são sanitizados; segredos nunca são registrados, exibidos ou reportados.
-- **Trabalho limitado.** Limites de escaneamento, uma correspondência por regra e cotas do buffer circular impedem que entradas hostis consumam recursos sem limite.
+- **Trabalho limitado.** Limites de escaneamento (`detection.maxScanChars`, padrão 160000), uma correspondência por regra e cotas do buffer circular impedem que entradas hostis consumam recursos sem limite; **uma entrada acima do limite nunca passa em silêncio** — a cauda não escaneada segue o nível de ação de injeção (ask/block).
 
 ## Limitações conhecidas
 
 - **Lacunas de detecção.** A biblioteca de regras cobre os vocabulários portados e suas variantes tolerantes; frases novas, codificações Unicode lookalike (a normalização NFKC está como trabalho futuro) e ataques multi-passo podem escapar. A referência fixa o piso medido (27/28 no dataset upstream) para que regressões fiquem visíveis.
 - **Sem veredictos no nível do modelo.** O `dsh-defend` é determinístico; nunca chama um modelo e não julga intenção nova.
 - **A rejeição de mensagens é silenciosa.** O reject de `agent/pre-step` não leva razão ao modelo (a costura não tem campo de razão); o evento de auditoria registra os fatos da regra.
-- **Auditoria de sessão e o marcador `ignorable`.** Os appends de auditoria solicitam o marcador `ignorable: true` do envelope para que qualquer build do harness consiga carregar o registro. Todas as linhas publicadas até agora (`0.1.0-rc.1`–`0.1.0-rc.8`, `0.1.1-rc.1`–`0.1.1-rc.2`, e o corredor `0.2` — reverificado em 2026-11-18 contra a publicada `0.2.2-rc.4`, cujo `append(type, data, ...opts)` lê apenas `sourceEventSeqs`/`surfaceOp` do pacote de opções e monta o envelope como `{ type, seq, time, data }`) o descartam silenciosamente — o evento fica sem marcação e torna a sessão irrecuperável em builds mais estritos; o host `0.1.2-rc.1` mantém o campo do envelope apenas para compatibilidade de leitura de logs armazenados, mas o `Session.append` ainda não consegue estampá-lo e o caminho de leitura rejeita tipos de evento desconhecidos sem marcação (`defend/detection` não está registrado), então gravar lá também torna a sessão impossível de carregar. Portanto, o dsh-defend detecta esses hosts no primeiro uso (pré-checagem da versão do peer + sondagem do envelope devolvido) e desativa a auditoria do registro de sessão com um aviso único; os pré-lançamentos `0.2.x` são classificados como não marcados de antemão exatamente por isso, enquanto uma `0.2.x` estável continua recorrendo à sondagem do append. Defina `detection.allowUnmarkedAudit: true` para reativar; linhas `defend/detection` existentes sem marcação podem ser reparadas adicionando `"ignorable": true` aos envelopes. Veja [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
+- **Auditoria de sessão e o marcador `ignorable`.** Desde a 0.4.0, a auditoria em hosts `0.2.3+` é gravada como o registro de plugin `plugin:dsh-defend/detection`: o `appendPluginRecord` do host estampa `ignorable: true` na confirmação, então leitores estritos ignoram o registro desconhecido em vez de recusar o log (reverificado em 2026-12-09 contra `0.2.3-alpha.4`: o registro carrega o marcador e `checkSessionLog` reconstrói o log). O `Session.append` nessas linhas continua descartando o pacote de opções, então o caminho antigo `defend/detection` não é mais a gravação padrão; `0.1.x` e `0.2.0`–`0.2.2` não têm API de marcação e continuam desabilitados fail-closed antes do primeiro append, a menos que `detection.allowUnmarkedAudit: true` aceite o risco. **Nota de migração:** eventos `defend/detection` gravados antes da 0.4.0 mantêm o tipo antigo e nunca são reescritos, e builds novas não gravam mais esse tipo. Veja [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
 
 ## Desenvolvimento
 
@@ -237,7 +237,7 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 pnpm install        # node ^22.19 || >=24
 pnpm run typecheck  # tsc: src + tests contra o checkout local do harness
 pnpm run typecheck:ci  # tsc contra os tipos publicados 0.1.7-rc.2 (sem paths)
-pnpm test           # vitest: 101 testes, 9 suítes (inclui a referência de detecção)
+pnpm test           # vitest: 112 testes, 10 suítes (inclui a referência de detecção e a checagem do inventário de regras)
 pnpm run build      # bundle tsdown + declarações tsc (lib/)
 pnpm run verify:self-contained  # especificações de dependências resolvem pelo registry
 pnpm run verify:artifacts       # face ESM construída + arquivos publicados presentes

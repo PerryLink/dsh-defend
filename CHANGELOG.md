@@ -1,5 +1,48 @@
 # Changelog
 
+## [0.4.0] - 2026-12-09
+
+### Breaking
+
+- **The session audit event type is now `plugin:dsh-defend/detection`.** On
+  hosts that expose `appendPluginRecord` (`@deepseek-ai/dsh-session-store`
+  0.2.3+), the audit is written as an experimental plugin record through that
+  API, because it is the only surface on those lines that stamps the
+  envelope's `ignorable: true` marker by construction — `Session.append` still
+  drops the options bag for non-surface event types (verified 2026-12-09
+  against the installed `0.2.3-alpha.4`), and the persistence reader refuses
+  unknown unmarked event types, so the previous append path could not turn
+  session-log audit on there without making sessions unresumable. Records
+  written by dsh-defend < 0.4.0 keep the old `defend/detection` type and are
+  not rewritten; new builds never write the old type. Tooling that reads the
+  session log must accept the `plugin:` record name (it is skipped by any
+  reader that does not know it, because the marker is present).
+- **`isUnmarkedHostVersion` no longer classifies the 0.2.3+ line as
+  unmarked.** `0.2.3-alpha.4` is auditable again via the record API;
+  `0.1.x` and `0.2.0`–`0.2.2` remain fail-closed-disabled unless
+  `detection.allowUnmarkedAudit: true` (which keeps the legacy
+  `defend/detection` append and its documented risk).
+
+### Fixed
+
+- **The 10k scan cap no longer silently drops an appended payload.**
+  `detection.maxScanChars` now defaults to `160000` and the runtime treats an
+  input that exceeds it as uncovered: the injection action tier decides
+  ask/block instead of passing the message, tool arguments, or tool result
+  through unexamined. The regression test appends an injection after 10,050
+  filler characters and requires a hit.
+- **`capability.json` rule inventory corrected.** `rules.total` is 62 (25
+  Prompt-Injection-Payloads rules + 25 Jailbreak-Detector patterns + 12
+  secret grammars), split into 51 ported and 11 extended rules; a consistency
+  test derives the total from the rule arrays.
+
+### Changed
+
+- README first screen now states the division of labor with the official
+  sandbox (destructive operations there, injection/secrets here); the frozen
+  status and the competitor comparison moved below the feature description.
+  No product un-freeze.
+
 ## [0.3.27] - 2026-11-05
 
 ### Changed

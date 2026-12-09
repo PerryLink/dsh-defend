@@ -14,8 +14,8 @@
         detection:
           # 检测层开关;false 时只保留递归删除门禁。
           enabled: true
-          # 单次扫描的字符上限(只扫头部,超限记为 truncated)。
-          maxScanChars: 10000
+          # 单次扫描的字符上限;超出即截断,检测层按覆盖不足 ask/block,不静默放行。
+          maxScanChars: 160000
           # 扫描前 NFKC/Unicode 归一化(堵 lookalike-Unicode 绕过)。
           normalizeUnicode: true
           # 密钥命中后的最小 Shannon 熵(bits/字符),低于阈值视为误报丢弃;0 关闭。
@@ -28,11 +28,12 @@
           secretAction: ask
           # critical 级密钥无视 secretAction 一律 block(上游即时中断语义)。
           secretBlockCritical: true
-          # 拦截与命中是否写 defend/detection 会话审计事件(不含匹配文本)。
+          # 拦截与命中是否写 plugin:dsh-defend/detection 会话审计记录(不含匹配文本)。
           audit: true
-          # 宿主不识别 ignorable 标记(rc.1–rc.7)时是否仍写会话日志审计。
-          # 默认 false:不识别即停用会话日志审计并告警一次(未标记事件会让
-          # 会话在更严格宿主机上无法恢复,见 issue #2);true 显式选择继续写入。
+          # 仅 0.1.x / 0.2.0–0.2.2 旧宿主:没有可盖章 API 时是否仍写旧的
+          # defend/detection 会话日志审计。默认 false:先判后写,判定不可标记
+          # 即停用并告警一次(未标记事件会让会话在更严格宿主机上无法恢复,
+          # 见 issue #2);true 显式选择继续写入。0.2.3+ 自动走插件记录。
           allowUnmarkedAudit: false
           # defend_report 内存环形缓冲条数上限。
           maxReportEntries: 200

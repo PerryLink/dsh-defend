@@ -12,7 +12,7 @@
 
 *规则裁决已知的，拦截裁决其余的——一切都有审计。*
 
-最近一次核验：DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-05）。
+最近一次核验：DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-09）。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
@@ -46,6 +46,10 @@ DeepSeek Harness 的提示注入、越狱与密钥泄露防护。
 
 规则裁决已知的，拦截裁决其余的——一切都有审计。
 
+**分工先说清楚：删除交给官方 sandbox，注入与密钥交给本包。**
+
+DeepSeek Harness 的官方 sandbox 与审批系统负责执行层面的删除拦截；本包不替代它，也不接管执行权。本包的检测层负责官方 sandbox 不覆盖的内容风险：**提示注入/越狱**在进入模型前识别，**密钥/凭证**在工具参数与工具结果里拦截；决策仍落在官方 seam（deny / ask / block）。本包内置的递归删除门禁只是 sandbox 之前的一道补充，不构成第二套执行权威。
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-defend-flow-v5-dark.svg">
   <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend 检测管线：三处拦截点汇入一个扫描核，分流为 allow / ask / block，底部是脱敏审计">
@@ -54,25 +58,6 @@ DeepSeek Harness 的提示注入、越狱与密钥泄露防护。
 *检测管线：三处拦截点汇入一个扫描核，命中后按 family 走 allow / ask / block 三档裁决，每次裁决留一条脱敏事件。*
 
 *同一次运行，动图版。*
-
-## 维护状态：🧊 已冻结
-
-> **2026-10-05 起冻结，不再新增功能。** 本包仍可正常使用，**没有退役**——但不再投入功能开发，只有真实故障才会修复。
-
-维护者判定该能力面**生态已收敛到更广泛采用的实现**，因此把精力移到了别处。
-
-| | 包 | 周下载量 |
-|---|---|---|
-| **本包** | `dsh-defend` | 937 |
-| 更广泛采用的实现 | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
-
-**为什么它是主流选择。** `cc-safety-net` 作为编程 Agent 的 CLI hook，拦截破坏性命令与密钥文件访问。
-
-**本包仍然独有的能力。** 从 prompt-injection / jailbreak / secret-leaker 三个上游资产集移植的 **Aho-Corasick 模式引擎**；对**用户消息、工具参数、工具结果**三处做 allow/ask/block 三档拦截；以及经脱敏的 `defend/*` 会话审计事件。上面的替代品范围更窄（只管破坏性命令与密钥文件），但采用度高出一个数量级。
-
-👉 **新工作以 `cc-safety-net` 为破坏性命令闸门的主流选择；若你要的是更宽的检测面，本包仍是更广的那个，但已冻结不再加功能。** 已安装的照常可用，没有任何东西被移除。
-
-*完整证据（含宿主版本兼容矩阵）见 `dsh-plugin-supersession-review-20261005.md`；英文版见 [README.md](README.md) 的 **Maintenance status: 🧊 FROZEN** 一节。*
 
 ## ⭐ 如果它帮到了你
 
@@ -90,7 +75,7 @@ DeepSeek Harness 的提示注入、越狱与密钥泄露防护。
 
 | 方面 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.2.2-rc.4`（2026-11-18 核验；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.2-0 <0.3.0`）。该线上 `Session.append` 的第三参仅对表面事件类型存在且为 `SurfaceIntent`，因此非表面的 `defend/detection` 仍无法盖章 `ignorable`：会话日志审计保持失败关闭式停用，`/defend` 显式渲染该状态。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退，使升级前写下的会话仍可被扫描。已于 2026-11-18 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
+| Harness | DeepSeek Harness `dsh-v0.2.3-alpha.4`（2026-12-09 核验；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`）。0.2.3+ 的 `Session.append` 仍无法给非表面事件盖章，但宿主提供 `appendPluginRecord`，它提交的插件记录自带 `ignorable: true`：会话日志审计以 `plugin:dsh-defend/detection` 记录写入并默认开启；`0.1.x` 与 `0.2.0`–`0.2.2` 仍失败关闭式停用（`detection.allowUnmarkedAudit: true` 可显式恢复旧路径）。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退。已于 2026-12-09 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
 | Node | `^22.19.0 \|\| >=24.0.0` |
 | 平台 | 全部（纯 host；无原生代码、无网络） |
 | 模型 | 任意（检测发生在内容到达模型之前） |
@@ -100,7 +85,7 @@ DeepSeek Harness 的提示注入、越狱与密钥泄露防护。
 `dsh-defend` 在 agent 面前放了两层相互独立的防线：
 
 1. **危险删除门禁** —— 8·14/8·16 事故教训的可执行形态。在 `tools/pre-execute` 上，递归删除类 shell 命令被拒绝，除非**每个**目标都是会话工作区内的显式绝对路径且不触碰受保护前缀（家目录配置、`.dsh`/`.claude`、系统目录）。dry-run 标记（`-WhatIf`、`--dry-run`、`git clean -n`）放行——它们正是教训要求的删除前核对。
-2. **检测层** —— 移植自四个上游资产（均为 Apache-2.0，见 THIRD_PARTY_NOTICES.md）：25 条 Prompt-Injection-Payloads 规则、25 条 Jailbreak-Detector 模式（纯 TypeScript Aho-Corasick 自动机）、来自 Secret-Key-Leaker-Detect 与各签发方公开文档的 12 条密钥语法、以及原样保留为回归基准的 Prompt-Attack-Dataset。
+2. **检测层** —— 移植自四个上游资产（均为 Apache-2.0，见 THIRD_PARTY_NOTICES.md）：25 条 Prompt-Injection-Payloads 规则、25 条 Jailbreak-Detector 模式（纯 TypeScript Aho-Corasick 自动机）、来自 Secret-Key-Leaker-Detect 与各签发方公开文档的 12 条密钥语法（合计 62 条规则）、以及原样保留为回归基准的 Prompt-Attack-Dataset。
 
 三个拦截点，同一套决策模型：
 
@@ -117,9 +102,28 @@ DeepSeek Harness 的提示注入、越狱与密钥泄露防护。
 工具参数 ── tools/pre-execute ── 扫描 ── 放行 → next()
 工具结果 ── tools/post-execute ── 扫描 ── 拦截 → 反馈
                               │
-                              └─ defend/detection 审计（规则 id/类别/
-                                 严重度/决策——从不含匹配文本）
+                              └─ plugin:dsh-defend/detection 审计
+                                 （规则 id/类别/严重度/决策——从不含匹配文本）
 ```
+
+## 维护状态：🧊 已冻结
+
+> **2026-10-05 起冻结，不再新增功能。** 本包仍可正常使用，**没有退役**——但不再投入功能开发，只有真实故障才会修复。
+
+维护者判定该能力面**生态已收敛到更广泛采用的实现**，因此把精力移到了别处。
+
+| | 包 | 周下载量 |
+|---|---|---|
+| **本包** | `dsh-defend` | 937 |
+| 更广泛采用的实现 | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
+
+**为什么它是主流选择。** `cc-safety-net` 作为编程 Agent 的 CLI hook，拦截破坏性命令与密钥文件访问。
+
+**本包仍然独有的能力。** 从 prompt-injection / jailbreak / secret-leaker 三个上游资产集移植的 **Aho-Corasick 模式引擎**；对**用户消息、工具参数、工具结果**三处做 allow/ask/block 三档拦截；以及经脱敏的 `plugin:dsh-defend/detection` 会话审计记录。上面的替代品范围更窄（只管破坏性命令与密钥文件），但采用度高出一个数量级。
+
+👉 **新工作以 `cc-safety-net` 为破坏性命令闸门的主流选择；若你要的是更宽的检测面，本包仍是更广的那个，但已冻结不再加功能。** 已安装的照常可用，没有任何东西被移除。
+
+*完整证据（含宿主版本兼容矩阵）见 `dsh-plugin-supersession-review-20261005.md`；英文版见 [README.md](README.md) 的 **Maintenance status: 🧊 FROZEN** 一节。*
 
 ## 快速开始
 
@@ -205,15 +209,15 @@ Remove-Item -Recurse
 | `action` | `deny` | 危险删除门禁动作（`deny` / `ask`） |
 | `toolNames` | `['bash','persistent-bash','terminal-bash']` | 门禁评审命令参数的工具注册名 |
 | `detection.enabled` | `true` | 检测层开关 |
-| `detection.maxScanChars` | `10000` | 每次拦截的扫描字符上限（只扫头部） |
+| `detection.maxScanChars` | `160000` | 单次扫描的字符上限；超出即截断，检测层按注入档 ask/block，不静默放行 |
 | `detection.normalizeUnicode` | `true` | 扫描前 NFKC/Unicode 归一化（堵 lookalike-Unicode 绕过） |
 | `detection.secretMinEntropy` | `3.0` | 密钥命中后的最小 Shannon 熵（bits/字符），低于阈值视为误报丢弃；`0` 关闭 |
 | `detection.injectionAction` | `ask` | 注入类：`allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | 越狱类：`allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | 密钥类：`allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | critical 密钥无视 secretAction 一律 block |
-| `detection.audit` | `true` | 写 `defend/detection` 会话审计事件 |
-| `detection.allowUnmarkedAudit` | `false` | 宿主不识别 `ignorable` 标记（截至目前所有已发布线，含 `0.2.x` 预发布线）或对未知事件类型 fail-closed（宿主 `0.1.2-rc.1` 及以后）时是否仍写会话日志审计（接受会话无法恢复的风险） |
+| `detection.audit` | `true` | 写 `plugin:dsh-defend/detection` 会话审计记录（0.2.3+） |
+| `detection.allowUnmarkedAudit` | `false` | 仅 `0.1.x` / `0.2.0`–`0.2.2` 旧宿主：没有可盖章 API 时是否仍写旧 `defend/detection` 审计（接受会话无法恢复的风险）；0.2.3+ 自动走插件记录，无需此开关 |
 | `detection.maxReportEntries` | `200` | 内存环形缓冲条数上限 |
 | `registerCommand` | `true` | 注册 `/defend` 命令 |
 | `registerTool` | `true` | 注册 `defend_report` 工具 |
@@ -232,21 +236,21 @@ Remove-Item -Recurse
 
 - **权限**：ask 决策走官方审批接缝；绝不重实现或绕过。workshop manifest 声明 `session:append` 与 `network:none`。
 - **数据**：不落盘任何东西；报告环形缓冲仅在内存且有界。无网络请求、无子进程。
-- **会话日志**：`defend/detection` 事件只带规则 id、family、类别、严重度、密钥类型、决策与扫描事实——匹配文本从不入日志，密钥匹配在构造上只留类型。
+- **会话日志**：`plugin:dsh-defend/detection` 记录只带规则 id、family、类别、严重度、密钥类型、决策与扫描事实——匹配文本从不入日志，密钥匹配在构造上只留类型。
 
 ## 安全边界
 
 - **检测，而非执法。** 门禁与检测层只在官方 seam 上产出 deny/ask/block 决策；沙箱与审批系统仍是执行权威。
 - **失败关闭。** 审批应答者缺失、会话缺失或服务面缺失时，一律退化为最严格决策——绝不静默放行。
 - **内容不出进程。** 扫描在本地完成；审计事件已脱敏；密钥绝不入日志、展示或报告。
-- **有界工作。** 扫描上限、每规则至多一条匹配、环形缓冲上限，恶意输入无法消耗无界资源。
+- **有界工作。** 扫描上限（`detection.maxScanChars`，默认 160000）、每规则至多一条匹配、环形缓冲上限，恶意输入无法消耗无界资源；**超限不静默放行**——未扫到的尾部按注入档 ask/block 处理。
 
 ## 已知限制
 
 - **检测缺口。** 规则库覆盖已移植词汇及其容错变体；新式措辞、形近 Unicode 编码（NFKC 归一化列为后续工作）与多步攻击可能绕过。基准把实测下限（上游数据集 27/28）钉进测试，回归可见。
 - **无模型级判定。** `dsh-defend` 是确定性的，绝不调用模型，无法判断全新意图。
 - **消息拒绝是静默的。** `agent/pre-step` 的 reject 不给模型理由（seam 没有理由字段）；审计事件记录规则事实。
-- **会话审计与 `ignorable` 标记。** 审计追加请求 envelope 的 `ignorable: true` 标记，任何 harness 构建都能加载日志。截至目前所有已发布线（`0.1.0-rc.1`–`0.1.0-rc.8`、`0.1.1-rc.1`–`0.1.1-rc.2`，以及 `0.2` 走廊——2026-11-18 对已发布 `0.2.2-rc.4` 复核：其 `append(type, data, ...opts)` 只从 options 取 `sourceEventSeqs`/`surfaceOp`，信封固定为 `{ type, seq, time, data }`）都会静默丢弃它——事件未标记落盘，更严格构建上会话将无法恢复；宿主 `0.1.2-rc.1` 保留信封字段但仅用于存量日志读取兼容、`Session.append` 仍无法盖章，且读取路径对未标记未知事件类型 fail-closed（`defend/detection` 未注册），写入同样会让会话无法加载。因此 dsh-defend 在第一次追加前即判定（peer 版本预判；版本不可解析时同样 fail closed）并以一次性告警停用会话日志审计；`0.2.x` **预发布线**正因如此被提前归入未标记，稳定的 `0.2.x` 仍回落到追加探测。设 `detection.allowUnmarkedAudit: true` 可重新开启。见 [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)。
+- **会话审计与 `ignorable` 标记。** 0.4.0 起，`0.2.3+` 宿主上的审计写为插件记录 `plugin:dsh-defend/detection`：宿主 `appendPluginRecord` 在提交时强制 `ignorable: true`，严格读取路径会安全跳过不认识的记录，会话不会因审计而无法恢复（2026-12-09 对已安装 `0.2.3-alpha.4` 复核：记录带标记，`checkSessionLog` 可重建）。这些线上的 `Session.append` 仍会丢弃选项袋，因此旧 `defend/detection` 路径不再用于默认写入；`0.1.x` 与 `0.2.0`–`0.2.2` 没有可盖章 API，仍在第一次追加前失败关闭式停用审计，除非 `detection.allowUnmarkedAudit: true` 显式接受风险。**迁移提示：** 0.4.0 之前的 `defend/detection` 事件保持原类型、不会被重写，新版本也不再写它；读取含未标记旧事件的日志时，严格宿主的行为与旧版本一致。见 [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)。
 
 ## 开发
 
@@ -254,7 +258,7 @@ Remove-Item -Recurse
 pnpm install        # node ^22.19 || >=24
 pnpm run typecheck  # tsc：src + tests，对照本地 harness checkout
 pnpm run typecheck:ci  # tsc：对照已发布的 0.1.7-rc.2 类型（无 paths）
-pnpm test           # vitest：101 个测试、9 个套件（含检测基准）
+pnpm test           # vitest：112 个测试、10 个套件（含检测基准与规则清点一致性）
 pnpm run build      # tsdown bundle + tsc 声明（lib/）
 pnpm run verify:self-contained  # 依赖声明全部来自 registry
 pnpm run verify:artifacts       # 构建产物 ESM 面 + 发布文件齐全

@@ -31,7 +31,14 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { buildScanner, type ScanReport, type Family, type MatchInfo, severityRank } from './detect/index.ts'
-import { DETECTION_EVENT, type DetectionEvent, type AuditAppend, isMarkedAuditEvent } from './events.ts'
+import {
+  DETECTION_EVENT,
+  DETECTION_RECORD,
+  type DetectionEvent,
+  type AuditAppend,
+  type PluginRecordAppend,
+  isMarkedAuditEvent,
+} from './events.ts'
 
 export const name = 'dsh-defend'
 
@@ -61,7 +68,7 @@ export interface Config {
 export interface DetectionConfig {
   /** 检测层开关。默认 true。 */
   enabled?: boolean
-  /** 单次扫描的字符上限(只扫头部)。默认 10000。 */
+  /** 单次扫描的字符上限;超出即截断,检测层不会静默放行。默认 160000。 */
   maxScanChars?: number
   /** 扫描前 NFKC/Unicode 归一化(堵 lookalike-Unicode 绕过)。默认 true。 */
   normalizeUnicode?: boolean
@@ -75,7 +82,7 @@ export interface DetectionConfig {
   secretAction?: 'allow' | 'ask' | 'block'
   /** critical 级密钥无视 secretAction 一律 block(上游即时中断语义)。默认 true。 */
   secretBlockCritical?: boolean
-  /** 拦截与命中是否写 defend/detection 审计事件。默认 true。 */
+  /** 拦截与命中是否写 plugin:dsh-defend/detection 会话审计记录。默认 true。 */
   audit?: boolean
   /**
    * 宿主不识别 ignorable 标记(截至 rc8/0.1.1-rc.2 的 Session.append 会静默
@@ -95,7 +102,7 @@ export const Config: z<Config> = z.object({
   toolNames: z.array(z.string()).default([...DEFAULT_TOOL_NAMES]),
   detection: z.object({
     enabled: z.boolean().default(true),
-    maxScanChars: z.number().default(10_000),
+    maxScanChars: z.number().default(160_000),
     normalizeUnicode: z.boolean().default(true),
     secretMinEntropy: z.number().default(3.0),
     injectionAction: z.union(['allow', 'ask', 'block']).default('ask'),
@@ -107,7 +114,7 @@ export const Config: z<Config> = z.object({
     maxReportEntries: z.number().default(200),
   }).default({
     enabled: true,
-    maxScanChars: 10_000,
+    maxScanChars: 160_000,
     normalizeUnicode: true,
     secretMinEntropy: 3.0,
     injectionAction: 'ask',
@@ -446,46 +453,73 @@ function commandOf(argumentsValue: unknown): string | undefined {
 }
 
 /**
- * 审计落盘的宿主能力探测:`defend/detection` 事件带 `ignorable: true` 追加
- * (见 events.ts)。截至 rc8/0.1.1-rc.2,所有已发布线的 `Session.append` 都会
- * 静默丢弃第三个参数,事件未标记落盘,会话随后在更严格宿主机上拒绝加载
- * (issue #2);harness master(0.1.2-alpha.1 起,42dc2a46c2)移除 ignorable 信封
- * 并改为 KNOWN_SESSION_EVENT_TYPES 读路径 fail-closed,`defend/detection`
- * 不在集合内,写盘即令会话拒读。0.1.2-alpha.2 恢复信封字段但仅用于存量日志
- * 读取兼容(宿主 note 2026-08-30-retain-ignorable-external-session-events):
- * 其 `Session.append` 第三参为仅 surface 事件的 `SurfaceIntent`,仍无法盖章
- * `ignorable`,故停写分类对 alpha.2 同样成立。因此先判后写:peer 版本已知未
- * 标记、或版本不可解析(宿主能力未知)时,第一次追加前即停用会话日志审计并
- * 告警一次,除非 `detection.allowUnmarkedAudit: true` 显式选择继续写入;仅当
- * 版本是已知带标记面的未来线时才走首次追加探测。
+ * 审计落盘的宿主能力探测:审计事件必须带 `ignorable: true` 落盘 —— 未标记
+ * 的未知事件会让会话在严格读取路径上无法恢复(issue #2)。0.2.3 起宿主提供
+ * `appendPluginRecord`(提交时强制标记),审计走 `plugin:dsh-defend/detection`
+ * 记录,不需要探测;0.1.x 与 0.2.0–0.2.2 的 `Session.append` 静默丢弃选项袋、
+ * 没有可盖章的 API,故先判后写:已知不可标记或版本不可解析时,第一次追加前
+ * 即停用会话日志审计并告警一次,除非 `detection.allowUnmarkedAudit: true`
+ * 显式选择继续写旧的 `defend/detection`。0.3+ 的未来线若没有 record API,
+ * 仍按 envelope 探测兜底(探测到未标记即停用)。
  */
 export class DetectionAuditSink {
   private support: 'unknown' | 'supported' | 'unsupported' = 'unknown'
   private warned = false
+  /** 选定后的写入面:0.2.3+ 的插件记录,或旧的 Session.append(探测/显式选择)。 */
+  private recordWriter: PluginRecordAppend | undefined
 
   constructor(
     private readonly logger: { warn: (message: string) => unknown },
     private readonly allowUnmarked: boolean,
     private readonly sessionVersion: () => string | null = peerVersion,
+    private readonly appendRecord: () => PluginRecordAppend | undefined = pluginRecordAppend,
   ) {}
 
   /** 追加一条检测审计事件(带 ignorable 标记纪律);宿主能力未知/未标记时先判后写,fail closed。 */
   append(session: Session, event: DetectionEvent): void {
     if (this.support === 'unsupported') return
+    if (this.recordWriter !== undefined) {
+      this.writeRecord(session, event)
+      return
+    }
     if (this.support === 'unknown' && !this.allowUnmarked) {
       const version = this.sessionVersion()
       if (version === null || isUnmarkedHostVersion(version)) {
-        // 先判后写:未知/未标记宿主不落盘(0.1.2-alpha.1 起写盘即会话拒读)。
+        // 先判后写:未知/未标记宿主不落盘(未标记事件会让会话不可恢复)。
         this.support = 'unsupported'
         this.warnUnmarked()
         return
       }
+      if (isPluginRecordHostVersion(version)) {
+        // 0.2.3+ 的 record API 在提交时强制 ignorable: true,唯一可盖章面。
+        const write = this.appendRecord()
+        if (write === undefined) {
+          // 宿主线预期有该 API 却没有:不写未标记事件,按不可用处理。
+          this.support = 'unsupported'
+          this.warnUnmarked()
+          return
+        }
+        this.recordWriter = write
+        this.writeRecord(session, event)
+        return
+      }
     }
+    // allowUnmarked 显式选择,或 0.3+ 的未来线:走 Session.append + envelope 探测。
     try {
       const result = (session.append as unknown as AuditAppend)(DETECTION_EVENT, event, { ignorable: true })
       this.probe(result)
     } catch {
       // 审计补充失败不改写拦截结果(与门禁一致的约定)。
+    }
+  }
+
+  /** 写一条带 ignorable 标记的插件记录;失败只影响审计,不改写拦截结果。 */
+  private writeRecord(session: Session, event: DetectionEvent): void {
+    try {
+      this.recordWriter?.(session, DETECTION_RECORD, event)
+      this.support = 'supported'
+    } catch {
+      // 审计写入失败不改写拦截结果;下一次 append 仍会重试。
     }
   }
 
@@ -538,6 +572,38 @@ export function peerVersion(): string | null {
 }
 
 /**
+ * 宿主 0.2.3+ 的插件记录写入面。`appendPluginRecord(session, type, data)` 在
+ * 提交时强制 `ignorable: true`,是这些线唯一能给非表面事件盖章的 API;0.2.3
+ * 之前的宿主没有该导出,因此运行时探测而不是静态 import(静态 import 会在旧
+ * 宿主上直接加载失败)。
+ * @returns 可用的写入函数;宿主没有该导出时返回 undefined。
+ */
+function pluginRecordAppend(): PluginRecordAppend | undefined {
+  try {
+    const mod = createRequire(import.meta.url)('@deepseek-ai/dsh-session-store') as { appendPluginRecord?: unknown }
+    return typeof mod.appendPluginRecord === 'function' ? mod.appendPluginRecord as PluginRecordAppend : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * 版本线是否提供 `appendPluginRecord`(0.2.3 起;2026-12-09 对已发布
+ * `0.2.3-alpha.4` 复核:该导出存在,提交的记录带 `ignorable: true`)。
+ * 该 API 是这些线上唯一可盖章的写入口,故审计走插件记录而不是 `Session.append`。
+ * @param version - 安装的 peer 版本字符串。
+ * @returns 预期提供插件记录 API 的版本线返回 true。
+ */
+export function isPluginRecordHostVersion(version: string): boolean {
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/.exec(version.trim())
+  if (m === null) return false
+  const major = Number(m[1])
+  const minor = Number(m[2])
+  const patch = Number(m[3])
+  return major > 0 || minor > 2 || (minor === 2 && patch >= 3)
+}
+
+/**
  * 版本线是否未实现可安全落盘的审计标记面。已发布的 `0.1.0-rc.1`–
  * `0.1.0-rc.8` 与 `0.1.1-rc.1`–`0.1.1-rc.2` 的 `Session.append` 都会静默
  * 丢弃 options 参数,写出的审计事件未标记,更严格宿主机上会拒绝加载会话日志
@@ -546,12 +612,14 @@ export function peerVersion(): string | null {
  * KNOWN_SESSION_EVENT_TYPES 读路径 fail-closed,`defend/detection` 不在集合
  * 内,写盘即令会话拒读——故 0.1.2-alpha.1 及之后的 0.1.x 线同样视为未标记
  * (0.1.2-rc.1 的 `Session.append` 第三参仍为 surface 意图,同样无法盖章)。
- * 更晚的 0.1.x rc 无法预判,由 append 探测兜底验证;0.2 线已复核
+ * 更晚的 0.1.x rc 无法预判,由 append 探测兜底验证;0.2.0–0.2.2 已复核
  * (2026-10-04,发布版 `0.2.1-alpha.1`):`append(type, data, ...opts)` 只从
  * options 取 `sourceEventSeqs`/`surfaceOp`,信封固定为 `{ type, seq, time,
- * data }`,`{ ignorable: true }` 被丢弃 ⇒ 0.2 预发布线与 0.1 线同属未标记,
- * 必须走版本预判而不是探测(探测会先污染一条日志再降级);稳定的 0.2.x 同样
- * 走预判(issue #22 实测 0.2.1 稳定线仍丢弃 ignorable),只有 0.3+ 留待探测。
+ * data }`,`{ ignorable: true }` 被丢弃 ⇒ 该走廊与 0.1 线同属未标记,
+ * 必须走版本预判而不是探测(探测会先污染一条日志再降级)。0.2.3 起宿主提供
+ * `appendPluginRecord`(提交时强制 `ignorable: true`),审计改走
+ * `plugin:dsh-defend/detection` 记录,故 0.2.3+ 不属于本集合
+ * (2026-12-09 对已发布 `0.2.3-alpha.4` 复核);0.3+ 仍留待探测。
  * @param version - 安装的 peer 版本字符串。
  * @returns 已知未标记的发布线返回 true。
  */
@@ -570,20 +638,16 @@ export function isUnmarkedHostVersion(version: string): boolean {
   }
   const line = /^0\.1\.(\d+)(?:-.*)?$/.exec(v)
   if (line !== null) return Number(line[1]) >= 2
-  // The 0.2 corridor is non-stamping too, verified 2026-10-04 against the
+  // 0.2.0–0.2.2 have no marker-capable surface, verified 2026-10-04 against the
   // published `0.2.1-alpha.1` `dsh-session`: `append(type, data, ...opts)`
   // reads only `sourceEventSeqs`/`surfaceOp` out of the options bag and builds
   // the envelope as `{ type, seq, time, data }` plus that surface metadata, so
-  // `{ ignorable: true }` is dropped and the event lands unmarked. Without this
-  // clause the line falls through to the "possibly marker-aware" path, whose
-  // append probe writes one unmarked event into the log BEFORE discovering the
-  // host cannot stamp — the exact pollution this guard exists to prevent.
-  // The whole 0.2 corridor is non-stamping, stable lines included: the probe
-  // would persist one unmarked event before it can discover that, so a stable
-  // 0.2.x must be classified here instead of failing open into the probe
-  // (issue #22). Only 0.3+ and later stay on the probe path.
+  // `{ ignorable: true }` is dropped and the event lands unmarked (issue #22).
+  // 0.2.3+ is NOT classified here: those lines expose `appendPluginRecord`,
+  // which stamps `ignorable: true` by construction and is what the sink uses
+  // (re-verified 2026-12-09 against the installed 0.2.3-alpha.4).
   const line02 = /^0\.2\.(\d+)(?:[-+].*)?$/.exec(v)
-  if (line02 !== null) return true
+  if (line02 !== null) return Number(line02[1]) < 3
   return false
 }
 
@@ -616,7 +680,7 @@ export function apply(ctx: Context, config: Config): void {
   const detection = config.detection ?? {}
   if (detection.enabled ?? true) {
     const scanner = buildScanner()
-    const maxScanChars = detection.maxScanChars ?? 10_000
+    const maxScanChars = detection.maxScanChars ?? 160_000
     const normalizeUnicode = detection.normalizeUnicode ?? true
     const minSecretEntropy = detection.secretMinEntropy ?? 3.0
     const maxReportEntries = Math.max(1, detection.maxReportEntries ?? 200)
@@ -657,12 +721,27 @@ export function apply(ctx: Context, config: Config): void {
       }
     }
 
+    // 超过扫描上限且尾部未覆盖时,不允许静默放行:未扫到的部分可能藏着载荷。
+    // 沿用注入档动作(allow = 用户显式放弃注入防线);这不是规则命中,故只记告警、
+    // 不写 defend/detection 事件,报告里的 total 仍只统计真实命中。
+    const coverageAction = (): 'allow' | 'ask' | 'block' => detection.injectionAction ?? 'ask'
+    const coverageReason = (report: ScanReport): string =>
+      `dsh-defend: 输入超过扫描上限(${report.scannedLength} 字符),其余内容未扫描`
+
     // 1. 工具参数(进入执行体的模型生成参数)——deny/ask 走 pre-execute 决策。
     ctx.on('tools/pre-execute', (exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision> => {
       const text = argumentsText(exec.arguments)
       if (text === undefined) return next()
       const report = scanner.scan(text, { maxChars: maxScanChars, normalize: normalizeUnicode, minSecretEntropy })
-      if (report.matches.length === 0) return next()
+      if (report.matches.length === 0) {
+        if (!report.truncated) return next()
+        const gap = coverageAction()
+        if (gap === 'allow') return next()
+        const reason = coverageReason(report)
+        logger.warn(`scan budget exhausted on tool ${JSON.stringify(exec.name)} arguments (${report.scannedLength} chars scanned)`)
+        if (gap === 'block') return Promise.resolve({ kind: 'deny', reason })
+        return ask(exec.agent, exec.name, reason, exec.signal).then(approved => approved ? next() : { kind: 'deny', reason })
+      }
       const session = exec.agent?.session as Session | undefined
       const family = topFamily(report)
       const chosen = actionOf(report, family)
@@ -686,7 +765,17 @@ export function apply(ctx: Context, config: Config): void {
       const text = resultText(result)
       if (text === undefined) return next()
       const report = scanner.scan(text, { maxChars: maxScanChars, normalize: normalizeUnicode, minSecretEntropy })
-      if (report.matches.length === 0) return next()
+      if (report.matches.length === 0) {
+        if (!report.truncated) return next()
+        const gap = coverageAction()
+        if (gap === 'allow') return next()
+        const reason = coverageReason(report)
+        logger.warn(`scan budget exhausted in result of tool ${JSON.stringify(exec.name)} (${report.scannedLength} chars scanned)`)
+        if (gap === 'block') return Promise.resolve({ kind: 'block', feedback: [{ type: 'text', text: reason }] })
+        return ask(exec.agent, exec.name, reason, exec.signal).then(approved => approved
+          ? next()
+          : { kind: 'block', feedback: [{ type: 'text', text: `${reason} — 审批未通过` }] })
+      }
       const session = exec.agent?.session as Session | undefined
       const family = topFamily(report)
       const chosen = actionOf(report, family)
@@ -710,7 +799,15 @@ export function apply(ctx: Context, config: Config): void {
       const text = messagesText(payload.messages)
       if (text === undefined) return next()
       const report = scanner.scan(text, { maxChars: maxScanChars, normalize: normalizeUnicode, minSecretEntropy })
-      if (report.matches.length === 0) return next()
+      if (report.matches.length === 0) {
+        if (!report.truncated) return next()
+        const gap = coverageAction()
+        if (gap === 'allow') return next()
+        const reason = coverageReason(report)
+        logger.warn(`scan budget exhausted in pre-step messages (${report.scannedLength} chars scanned)`)
+        if (gap === 'block') return Promise.resolve({ kind: 'reject' })
+        return ask(payload.agent, 'agent-message', reason, payload.signal).then(approved => approved ? next() : { kind: 'reject' })
+      }
       const session = (payload.agent as { session?: unknown }).session as Session | undefined
       const family = topFamily(report)
       const chosen = actionOf(report, family)

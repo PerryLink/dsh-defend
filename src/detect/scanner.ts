@@ -15,8 +15,13 @@ import { SECRET_RULES, SECRET_TYPE_BY_RULE_ID } from './secrets.ts'
 import type { Family, MatchInfo, Rule, ScanReport, Severity } from './types.ts'
 import { FAMILIES, severityRank } from './types.ts'
 
-/** Default cap on scanned characters (the head is scanned; the tail is skipped). */
-export const DEFAULT_MAX_SCAN_CHARS = 10_000
+/**
+ * Default cap on scanned characters per scan. Kept well above the previous
+ * 10k head cap so an appended payload after filler is still scanned; the
+ * runtime additionally refuses to pass silently once the cap is exceeded
+ * (the unscanned tail could hide a payload).
+ */
+export const DEFAULT_MAX_SCAN_CHARS = 160_000
 
 /** Default cap on reported matches per scan (bounded memory on hostile input). */
 export const DEFAULT_MAX_MATCHES = 100
@@ -49,7 +54,7 @@ interface NeedlePayload { readonly ruleId: string }
 export interface Scanner {
   /**
    * Scan one text with every rule of the requested families.
-   * @param text - raw text (any length; only the head is scanned).
+   * @param text - raw text (any length; at most `maxChars` characters are scanned).
    * @param options - families filter and the length/match caps.
    * @returns the bounded report; never throws.
    */
@@ -88,7 +93,8 @@ export function buildScanner(): Scanner {
     const maxMatches = Math.max(1, options.maxMatches ?? DEFAULT_MAX_MATCHES)
     const minSecretEntropy = Math.max(0, options.minSecretEntropy ?? DEFAULT_MIN_SECRET_ENTROPY)
     const families = new Set(options.families ?? FAMILIES)
-    const head = text.length > maxChars ? text.slice(0, maxChars) : text
+    const covered = Math.min(text.length, maxChars)
+    const head = covered === text.length ? text : text.slice(0, covered)
     const scanned = options.normalize === false ? head : normalizeNfkc(head)
 
     const seen = new Set<string>()
@@ -173,7 +179,7 @@ export function buildScanner(): Scanner {
     const familySet = new Set(matches.map(match => match.family))
     const confidence = computeConfidence(matches)
     return {
-      scannedLength: scanned.length,
+      scannedLength: covered,
       truncated: text.length > maxChars,
       matches,
       severity,
