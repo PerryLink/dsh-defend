@@ -14,6 +14,7 @@ import type { Agent } from '@deepseek-ai/dsh-agent'
 import CommandRuntime from '@deepseek-ai/dsh-commands'
 import { buildSessionHeader, checkSessionLog, SessionId, type Session } from '@deepseek-ai/dsh-session'
 import { ArraySessionData } from '@deepseek-ai/dsh-session-data'
+import PersistedSessionDataService from '@deepseek-ai/dsh-session-data-persisted'
 import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
 import SessionStore from '@deepseek-ai/dsh-session-store'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
@@ -76,7 +77,9 @@ export interface HarnessOptions {
  * @returns the entered and announced session.
  */
 export function createSession(ctx: Context, id: SessionId): Session {
-  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'))
+  const sessionData = ctx.get('sessionData')
+  if (sessionData === undefined) throw new Error('createSession requires the sessionData service (mount PersistedSessionDataService first)')
+  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'), sessionData)
   const session = ctx.sessions.prepare(data, { mode: 'create' })
   ctx.effect(function* () {
     yield ctx.sessions.enter(session)
@@ -94,6 +97,7 @@ export function createSession(ctx: Context, id: SessionId): Session {
 export async function mountHarness(options: HarnessOptions = {}): Promise<Harness> {
   const ctx = new Context()
   await ctx.plugin(SessionStore)
+  await ctx.plugin(PersistedSessionDataService)
   // 0.2.2: ApprovalService statically injects `sessionProjections` and mounts
   // only once the registry is present; without it every ask fails closed.
   await ctx.plugin(SessionProjectionRegistry)

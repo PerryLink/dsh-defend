@@ -12,7 +12,7 @@
 
 *Regras decidem o conhecido. A interceptação decide o resto — e tudo fica auditado.*
 
-Última verificação: DeepSeek Harness `dsh-v0.2.3-alpha.4` (2026-12-05).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-alpha.1` (2026-12-12).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
@@ -229,7 +229,7 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 - **Lacunas de detecção.** A biblioteca de regras cobre os vocabulários portados e suas variantes tolerantes; frases novas, codificações Unicode lookalike (a normalização NFKC está como trabalho futuro) e ataques multi-passo podem escapar. A referência fixa o piso medido (27/28 no dataset upstream) para que regressões fiquem visíveis.
 - **Sem veredictos no nível do modelo.** O `dsh-defend` é determinístico; nunca chama um modelo e não julga intenção nova.
 - **A rejeição de mensagens é silenciosa.** O reject de `agent/pre-step` não leva razão ao modelo (a costura não tem campo de razão); o evento de auditoria registra os fatos da regra.
-- **Auditoria de sessão e o marcador `ignorable`.** Desde a 0.4.0, a auditoria em hosts `0.2.3+` é gravada como o registro de plugin `plugin:dsh-defend/detection`: o `appendPluginRecord` do host estampa `ignorable: true` na confirmação, então leitores estritos ignoram o registro desconhecido em vez de recusar o log (reverificado em 2026-12-09 contra `0.2.3-alpha.4`: o registro carrega o marcador e `checkSessionLog` reconstrói o log). O `Session.append` nessas linhas continua descartando o pacote de opções, então o caminho antigo `defend/detection` não é mais a gravação padrão; `0.1.x` e `0.2.0`–`0.2.2` não têm API de marcação e continuam desabilitados fail-closed antes do primeiro append, a menos que `detection.allowUnmarkedAudit: true` aceite o risco. **Nota de migração:** eventos `defend/detection` gravados antes da 0.4.0 mantêm o tipo antigo e nunca são reescritos, e builds novas não gravam mais esse tipo. Veja [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
+- **Auditoria de sessão e o marcador `ignorable`.** Desde a 0.4.1, a auditoria em hosts `0.2.3+` é gravada como o registro de plugin `plugin:dsh-defend/detection`: o `appendPluginRecord` do host estampa `ignorable: true` na confirmação, então leitores estritos ignoram o registro desconhecido em vez de recusar o log (reverificado em 2026-12-09 contra `0.2.3-alpha.4`: o registro carrega o marcador e `checkSessionLog` reconstrói o log). O `Session.append` nessas linhas continua descartando o pacote de opções, então o caminho antigo `defend/detection` não é mais a gravação padrão; `0.1.x` e `0.2.0`–`0.2.2` não têm API de marcação e continuam desabilitados fail-closed antes do primeiro append, a menos que `detection.allowUnmarkedAudit: true` aceite o risco. **Nota de migração:** eventos `defend/detection` gravados antes da 0.4.1 mantêm o tipo antigo e nunca são reescritos, e builds novas não gravam mais esse tipo. Veja [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
 
 ## Desenvolvimento
 

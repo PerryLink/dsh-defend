@@ -122,7 +122,11 @@ try {
  * @returns {import('@deepseek-ai/dsh-session').Session} the entered session.
  */
 function createSession(targetCtx, id) {
-  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'))
+  const sessionData = targetCtx.get('sessionData')
+  if (sessionData === undefined) {
+    throw new Error('loader-runner composition must mount @deepseek-ai/dsh-session-data-persisted (ctx.sessionData is absent)')
+  }
+  const data = new ArraySessionData(checkSessionLog(id, buildSessionHeader(id), undefined, undefined, 'snapshot'), sessionData)
   const session = targetCtx.sessions.prepare(data, { mode: 'create' })
   targetCtx.effect(function* () {
     yield targetCtx.sessions.enter(session)
