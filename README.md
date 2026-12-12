@@ -12,7 +12,7 @@
 
 *规则裁决已知的，拦截裁决其余的——一切都有审计。*
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-alpha.1`（2026-12-12）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12）。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
@@ -250,7 +250,7 @@ Remove-Item -Recurse
 - **检测缺口。** 规则库覆盖已移植词汇及其容错变体；新式措辞、形近 Unicode 编码（NFKC 归一化列为后续工作）与多步攻击可能绕过。基准把实测下限（上游数据集 27/28）钉进测试，回归可见。
 - **无模型级判定。** `dsh-defend` 是确定性的，绝不调用模型，无法判断全新意图。
 - **消息拒绝是静默的。** `agent/pre-step` 的 reject 不给模型理由（seam 没有理由字段）；审计事件记录规则事实。
-- **会话审计与 `ignorable` 标记。** 0.4.1 起，`0.2.3+` 宿主上的审计写为插件记录 `plugin:dsh-defend/detection`：宿主 `appendPluginRecord` 在提交时强制 `ignorable: true`，严格读取路径会安全跳过不认识的记录，会话不会因审计而无法恢复（2026-12-09 对已安装 `0.2.3-alpha.4` 复核：记录带标记，`checkSessionLog` 可重建）。这些线上的 `Session.append` 仍会丢弃选项袋，因此旧 `defend/detection` 路径不再用于默认写入；`0.1.x` 与 `0.2.0`–`0.2.2` 没有可盖章 API，仍在第一次追加前失败关闭式停用审计，除非 `detection.allowUnmarkedAudit: true` 显式接受风险。**迁移提示：** 0.4.1 之前的 `defend/detection` 事件保持原类型、不会被重写，新版本也不再写它；读取含未标记旧事件的日志时，严格宿主的行为与旧版本一致。见 [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)。
+- **会话审计与 `ignorable` 标记。** 0.4.2 起，`0.2.3+` 宿主上的审计写为插件记录 `plugin:dsh-defend/detection`：宿主 `appendPluginRecord` 在提交时强制 `ignorable: true`，严格读取路径会安全跳过不认识的记录，会话不会因审计而无法恢复（2026-12-09 对已安装 `0.2.3-alpha.4` 复核：记录带标记，`checkSessionLog` 可重建）。这些线上的 `Session.append` 仍会丢弃选项袋，因此旧 `defend/detection` 路径不再用于默认写入；`0.1.x` 与 `0.2.0`–`0.2.2` 没有可盖章 API，仍在第一次追加前失败关闭式停用审计，除非 `detection.allowUnmarkedAudit: true` 显式接受风险。**迁移提示：** 0.4.2 之前的 `defend/detection` 事件保持原类型、不会被重写，新版本也不再写它；读取含未标记旧事件的日志时，严格宿主的行为与旧版本一致。见 [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)。
 
 ## 开发
 
