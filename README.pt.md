@@ -93,9 +93,9 @@ Este plugin faz parte da [família de plugins DSH](https://github.com/PerryLink)
 
 | Superfície | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado em 2026-12-12; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-12 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado em 2026-12-12; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-12 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
 | Node | `^22.19.0 \|\| >=24.0.0` |
-| Plataformas | Todas (somente host; sem código nativo, sem rede) |
+| Plataformas | Todas (somente host; sem código nativo, sem rede). A guarda de exclusão destrutiva mantém a semântica de unidade/montagem do Windows e também resolve caminhos absolutos e relativos ao workspace no POSIX (dentro do workspace permitidos, fora/protegidos recusados, globs/variáveis desconhecidas recusados) |
 | Modelo | Qualquer (a detecção ocorre antes de o conteúdo chegar ao modelo) |
 
 ## O que você ganha
@@ -254,7 +254,7 @@ O benchmark red-team (P/R/F1 por categoria em 105 amostras, mais o piso 27/28 do
 
 ## Interoperabilidade com outros plugins do DSH
 
-Verificado contra **DSH `0.2.0-rc.2`** (o runtime para o qual este README é publicado) e o conjunto de plugins com mais estrelas pesquisado em 2026-10-05.
+Verificado contra **DSH `0.3.0-rc.1`** (o runtime para o qual este README é publicado) e o conjunto de plugins com mais estrelas pesquisado em 2026-10-05.
 
 Este plugin **não interfere** em outros plugins, incluindo os de mais estrelas:
 

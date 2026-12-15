@@ -20,7 +20,7 @@ Last verified on DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-3366CC?style=flat-square&labelColor=2B3245)](LICENSE)
-[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.1%20%3C0.3.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibility)
+[![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.0%20%3C0.4.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibility)
 [![npm](https://img.shields.io/npm/v/dsh-defend?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-defend)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-defend/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-defend/actions/workflows/ci.yml)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E=24-339933?style=flat-square&labelColor=2B3245)](#compatibility)
@@ -74,9 +74,9 @@ Rules decide the known. Interception decides the rest — and everything is audi
 
 | Surface | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verified 2026-12-12; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-12 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verified 2026-12-12; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-12 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
 | Node | `^22.19.0 \|\| >=24.0.0` |
-| Platforms | All (pure host; no native code, no network) |
+| Platforms | All (pure host; no native code, no network). The destructive-delete gate keeps Windows drive/mount semantics while resolving POSIX absolute and workspace-relative paths on POSIX (inside-workspace allowed, outside/protected denied, globs/unknown variables refused) |
 | Model | Any (detection runs before content reaches the model) |
 
 ## What you get
@@ -265,7 +265,7 @@ The red-team benchmark (per-category P/R/F1 over 105 samples, plus the 27/28 fix
 
 ## Interoperability with other DSH plugins
 
-Verified against **DSH `0.2.0-rc.2`** (the runtime this README ships for) and the high-star plugin set surveyed on 2026-10-05.
+Verified against **DSH `0.3.0-rc.1`** (the runtime this README ships for) and the high-star plugin set surveyed on 2026-10-05.
 
 This plugin **does not interfere** with other plugins, including the widely installed high-star ones:
 

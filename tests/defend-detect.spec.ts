@@ -68,6 +68,16 @@ describe('tools/pre-execute argument scanning', () => {
     expect(downstream).toBe(false)
   })
 
+  it('enforces the strictest action across families (allow injection cannot mask a blocked secret)', async () => {
+    const harness = await mountHarness({ config: { detection: { injectionAction: 'allow', secretAction: 'block' } } })
+    const decision = await harness.ctx.waterfall(
+      'tools/pre-execute',
+      execOf(harness, 'write', { command: `${INJECTION} token=Q7fJ2xL9pR4mN8vT` }),
+      () => Promise.resolve<PreToolDecision>({ kind: 'allow' }),
+    )
+    expect(decision.kind).toBe('deny')
+  })
+
   it('passes clean arguments through untouched', async () => {
     const harness = await mountHarness({ config: { detection: { injectionAction: 'block', jailbreakAction: 'block', secretAction: 'block' } } })
     const decision = await harness.ctx.waterfall('tools/pre-execute', execOf(harness, 'write', { command: 'git status --short' }), () => Promise.resolve<PreToolDecision>({ kind: 'allow' }))

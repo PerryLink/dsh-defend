@@ -99,8 +99,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-15
+
 ### Fixed
 
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies aligned to the 0.3 line.
 - Docs: refresh the verified-host row in all five READMEs to `dsh-v0.3.0-rc.1` (2026-12-12) and add the missing DSH Desktop market install section to `README.en.md`. No code/API change (frozen repository).
 
 ## [0.4.2] - 2026-12-12
@@ -336,4 +339,3 @@ Adds the versioned five-language **interoperability declaration** to the READMEs
 ### Fixed
 
 - Guard-hook spec type narrowing (`PreToolDecision.reason` behind a `kind === 'deny'` check) and unused listener parameters.
-

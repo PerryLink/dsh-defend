@@ -48,7 +48,7 @@ describe('reviewDestructiveDelete — deny(两次事故的命令形态)', () => 
     expect(verdict?.reason).toContain('protected')
   })
 
-  it('rejects POSIX-root targets that cannot be resolved to a drive', () => {
+  it('rejects root and outside-workspace POSIX targets', () => {
     expect(REVIEW('rm -rf /', WORKSPACE)?.kind).toBe('deny')
     expect(REVIEW('rm -rf /home/zzhdz', WORKSPACE)?.kind).toBe('deny')
   })
@@ -59,7 +59,7 @@ describe('reviewDestructiveDelete — deny(两次事故的命令形态)', () => 
     expect(verdict?.reason).toContain('workspace')
   })
 
-  it('rejects relative and glob targets (explicit absolute paths required)', () => {
+  it.skipIf(process.platform !== 'win32')('rejects relative and glob targets on Windows (explicit absolute paths required)', () => {
     expect(REVIEW('rm -rf build', WORKSPACE)?.reason).toContain('absolute path')
     expect(REVIEW('rm -rf ./build', WORKSPACE)?.kind).toBe('deny')
     expect(REVIEW('Remove-Item *.log -Recurse', WORKSPACE)?.kind).toBe('deny')
@@ -91,6 +91,38 @@ describe('reviewDestructiveDelete — script decomposition', () => {
   it('does not borrow -Recurse from a later command', () => {
     expect(REVIEW(`Remove-Item ${WS}/a.py; Get-ChildItem -Recurse .`, WORKSPACE)).toBeUndefined()
   })
+
+  it('does not let a dry-run marker in one segment excuse another deletion segment', () => {
+    expect(REVIEW(`echo ok; rm -rf ${WS}/../outside --dry-run`, WORKSPACE)?.kind).toBe('deny')
+    expect(REVIEW(`git clean -n .; rm -rf ${WS}/../outside`, WORKSPACE)?.kind).toBe('deny')
+  })
+
+  it('does not treat -Confirm:$false / -WhatIf:$false as dry-run', () => {
+    expect(REVIEW(`Remove-Item ${WS}/../outside -Recurse -Force -Confirm:$false`, WORKSPACE)?.kind).toBe('deny')
+    expect(REVIEW(`Remove-Item ${WS}/../outside -Recurse -Force -WhatIf:$false`, WORKSPACE)?.kind).toBe('deny')
+  })
+
+  it('does not let a dry-run marker before the destructive verb excuse it', () => {
+    expect(REVIEW(`Write-Output -WhatIf Remove-Item ${WS}/../outside -Recurse`, WORKSPACE)?.kind).toBe('deny')
+  })
+})
+
+describe.skipIf(process.platform === 'win32')('reviewDestructiveDelete — POSIX path semantics', () => {
+  it('allows workspace-relative and absolute targets inside the workspace', () => {
+    expect(REVIEW('rm -rf build', WORKSPACE)).toBeUndefined()
+    expect(REVIEW('rm -rf ./cache/node_modules', WORKSPACE)).toBeUndefined()
+    expect(REVIEW(`rm -rf ${path.join(WORKSPACE, 'build')}`, WORKSPACE)).toBeUndefined()
+    // Windows cmd-style slash flags remain recognized for Windows spellings.
+    expect(REVIEW(`rd /s /q ${path.join(WORKSPACE, 'old-logs')}`, WORKSPACE)).toBeUndefined()
+  })
+
+  it('denies relative/absolute targets outside the workspace and root/glob targets', () => {
+    expect(REVIEW('rm -rf ../outside', WORKSPACE)?.kind).toBe('deny')
+    expect(REVIEW(`rm -rf ${path.join(WORKSPACE, '..', 'outside')}`, WORKSPACE)?.kind).toBe('deny')
+    expect(REVIEW('rm -rf /', WORKSPACE)?.kind).toBe('deny')
+    expect(REVIEW('rm -rf *.log', WORKSPACE)?.kind).toBe('deny')
+    expect(REVIEW(`rm -rf ${path.join(WORKSPACE, '.')}`, WORKSPACE)?.reason).toContain('workspace root')
+  })
 })
 
 describe('reviewDestructiveDelete — allow(可静态核实的常规形态)', () => {
@@ -109,6 +141,7 @@ describe('reviewDestructiveDelete — allow(可静态核实的常规形态)', ()
   it('allows dry-run forms (the demanded pre-delete verification)', () => {
     expect(REVIEW(`Remove-Item ${WS}/x -Recurse -WhatIf`, WORKSPACE)).toBeUndefined()
     expect(REVIEW('git clean -n', WORKSPACE)).toBeUndefined()
+    expect(REVIEW('git clean -nf', WORKSPACE)).toBeUndefined()
   })
 
   it('allows git clean without the force flags (it refuses to delete)', () => {

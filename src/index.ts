@@ -158,16 +158,10 @@ const RECURSIVE_FLAGS = [
 /** git clean 只有带 -f/-d/-x 簇或 --force 才会真正删除(-n/-i 不删)。 */
 const GIT_CLEAN_FORCE = /(?:^|\s)-(?:[a-zA-Z]*[fdx][a-zA-Z]*|--force)\b/
 
-/** 自带 dry-run/交互确认的标记:命中即放行 —— 这正是教训要求的删除前核对。 */
-const DRY_RUN_MARKERS = [
-  /-WhatIf\b/i,                           // PowerShell dry-run
-  /-Confirm\b/i,                          // PowerShell 交互确认
-  /--dry-run\b/,
-  /(?:^|\s)-n\b/,                         // git clean -n
-] as const
-
 /** 词元级的跳过集合:标志、操作符、动词词本身(逐词精确匹配,不经正则)。 */
-const FLAG_RE = /^(?:--?[A-Za-z]|\/[A-Za-z])/
+const FLAG_RE = process.platform === 'win32'
+  ? /^(?:--?[A-Za-z]|\/[A-Za-z])/
+  : /^--?[A-Za-z]/
 const OPERATOR_WORDS = new Set(['&&', '||', ';', '|', '>', '>>', '<', '2>', '2>>', '1>', '&', '2>&1', '1>&2', '&>'])
 const VERB_WORDS = new Set(['remove-item', 'rmdir', 'rd', 'del', 'erase', 'rm', 'git', 'clean'])
 
@@ -278,7 +272,7 @@ type TargetResolution =
  * 其余(相对路径、glob、未知变量、POSIX 根/UNC)一律拒绝 —— 这正是
  * "删除前必须先打印目标绝对路径并核对"的强制形态。
  */
-function resolveTarget(raw: string): TargetResolution {
+function resolveTarget(raw: string, workspaceRoot?: string): TargetResolution {
   const token = raw.trim()
   if (token === '') return { kind: 'denied', reason: 'empty target token' }
   if (/[*?[\]]/.test(token)) {
@@ -290,6 +284,19 @@ function resolveTarget(raw: string): TargetResolution {
       return { kind: 'denied', reason: `variable target ${JSON.stringify(token)} cannot be statically verified; use its absolute path instead` }
     }
     return { kind: 'resolved', absolute: resolved }
+  }
+  if (process.platform !== 'win32') {
+    if (/^[A-Za-z]:[\\/]/.test(token)) {
+      return { kind: 'denied', reason: `Windows drive target ${JSON.stringify(token)} cannot be resolved on this POSIX host; use a POSIX path` }
+    }
+    if (token.startsWith('/')) return { kind: 'resolved', absolute: path.resolve(token) }
+    if (token.startsWith('\\')) {
+      return { kind: 'denied', reason: `UNC/backslash-root target ${JSON.stringify(token)} cannot be resolved under this machine's mount semantics; use an explicit POSIX path` }
+    }
+    if (workspaceRoot !== undefined && workspaceRoot !== '') {
+      return { kind: 'resolved', absolute: path.resolve(workspaceRoot, token) }
+    }
+    return { kind: 'denied', reason: `target ${JSON.stringify(token)} is not a resolvable path; dry-run and print every target path first, then verify` }
   }
   if (/^[A-Za-z]:[\\/]/.test(token)) return { kind: 'resolved', absolute: path.resolve(token) }
   const bashMount = /^\/([a-zA-Z])(?:[\\/]|$)/.exec(token)
@@ -347,12 +354,43 @@ function splitSimpleCommands(command: string): string[] {
  * 判词;其余返回 undefined。无副作用、无 I/O(除 os 常量)。
  */
 export function reviewDestructiveDelete(command: string, options: ReviewOptions = {}): ReviewVerdict | undefined {
-  if (DRY_RUN_MARKERS.some(marker => marker.test(command))) return undefined
   for (const segment of splitSimpleCommands(command)) {
     const verdict = reviewSimpleCommand(segment, options)
     if (verdict !== undefined) return verdict
   }
   return undefined
+}
+
+/**
+ * Whether ONE simple-command segment is the dry-run/confirmation form of its
+ * own destructive verb. The marker must (a) belong to the verb's supported
+ * parameter vocabulary — PowerShell `-WhatIf`/`-Confirm` for Remove-Item and
+ * its cmd/PowerShell aliases, `-n`/`--dry-run` for git clean — and (b) appear
+ * after the verb, in a segment with no other destructive-verb occurrence.
+ * `-Confirm:$false` / `-WhatIf:$false` explicitly DISABLE confirmation and
+ * are not dry-run; long markers are never accepted for POSIX rm/rmdir.
+ * @param command - one simple-command segment.
+ * @param verbIndex - index into DESTRUCTIVE_VERBS of the matched verb.
+ * @returns true only when the segment is safely a dry-run form.
+ */
+function isDryRunSegment(command: string, verbIndex: number): boolean {
+  const verb = DESTRUCTIVE_VERBS[verbIndex]
+  if (verb === undefined) return false
+  const match = verb.exec(command)
+  if (match === null) return false
+  const before = command.slice(0, match.index)
+  const after = command.slice(match.index + match[0].length)
+  // A second destructive verb anywhere in this segment means one dry-run
+  // marker must not silence a non-dry-run deletion beside it.
+  if (DESTRUCTIVE_VERBS.some(other => other.test(before) || other.test(after))) return false
+  const tokens = tokenize(after)
+  if (verbIndex === DESTRUCTIVE_VERBS.length - 1) {
+    // git clean -n / -nf / -nd / --dry-run (a clustered short flag with n is
+    // still a dry run; git clean documents -n as "don't remove" regardless).
+    return tokens.some(token => /^--dry-run$/i.test(token) || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(token))
+  }
+  if (!/^(?:Remove-Item|rmdir|rd|del|erase)$/i.test(match[0])) return false
+  return tokens.some(token => /^-(?:whatif|confirm)(?::\$true)?$/i.test(token))
 }
 
 /** One simple-command unit of {@link reviewDestructiveDelete}. */
@@ -364,6 +402,7 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
     ? GIT_CLEAN_FORCE.test(command)
     : RECURSIVE_FLAGS.some(flag => flag.test(command))
   if (!destructive) return undefined
+  if (isDryRunSegment(command, verbIndex)) return undefined
 
   const workspace = options.workspace
   if (workspace === undefined || workspace === '') {
@@ -372,10 +411,27 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
   const workspaceRoot = path.resolve(workspace)
   const protected_ = options.protectedPrefixes ?? protectedPrefixes()
 
-  const targets = tokenize(command).filter((token) => {
+  const verbPattern = DESTRUCTIVE_VERBS[verbIndex]
+  const verbMatch = verbPattern?.exec(command)
+  const matchedVerb = (verbMatch?.[0] ?? '').toLowerCase()
+  const windowsVerb = /^(?:remove-item|rmdir|rd|del|erase)$/.test(matchedVerb)
+  // Only tokens after the matched destructive verb belong to its argument list;
+  // tokens of an earlier pipeline stage (e.g. `Get-ChildItem | Remove-Item`)
+  // are command text, not delete targets. A later pipeline stage is likewise
+  // not this invocation's target list.
+  const afterVerb = verbMatch === null || verbMatch === undefined
+    ? command
+    : command.slice(verbMatch.index + verbMatch[0].length)
+  const pipeAt = afterVerb.indexOf('|')
+  const targetText = pipeAt === -1 ? afterVerb : afterVerb.slice(0, pipeAt)
+  const targets = tokenize(targetText).filter((token) => {
     if (FLAG_RE.test(token)) return false
     if (OPERATOR_WORDS.has(token)) return false
     if (VERB_WORDS.has(token.toLowerCase())) return false
+    if (/^[{}()]+$/.test(token)) return false
+    // Windows cmd-style slash flags on POSIX hosts (e.g. `rd /s /q`) are not
+    // POSIX absolute paths; keep recognizing them for the Windows verbs.
+    if (process.platform !== 'win32' && windowsVerb && /^\/[A-Za-z]$/.test(token)) return false
     return true
   })
   if (targets.length === 0) {
@@ -386,7 +442,7 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
     }
   }
   for (const target of targets) {
-    const resolution = resolveTarget(target)
+    const resolution = resolveTarget(target, workspaceRoot)
     if (resolution.kind === 'denied') {
       return {
         kind: 'deny',
@@ -697,6 +753,34 @@ export function apply(ctx: Context, config: Config): void {
       return critical ? 'block' : configured
     }
 
+    // Evaluate every matched family independently and enforce the strongest
+    // action: a hit in one family must never inherit another family's
+    // configured `allow` (e.g. injectionAction: 'allow' cannot silence
+    // secretAction: 'block'). The driving family's most severe match is the
+    // one reported in the reason/audit record.
+    const actionRank = { allow: 0, ask: 1, block: 2 } as const
+    const resolveVerdict = (report: ScanReport):
+      { family: Family; action: 'allow' | 'ask' | 'block'; top: MatchInfo } | undefined => {
+      const families = [...new Set(report.matches.map(match => match.family))]
+      let best: { family: Family; action: 'allow' | 'ask' | 'block'; top: MatchInfo } | undefined
+      for (const family of families) {
+        let top: MatchInfo | undefined
+        for (const match of report.matches) {
+          if (match.family !== family) continue
+          if (top === undefined || severityRank(match.severity) > severityRank(top.severity)) top = match
+        }
+        if (top === undefined) continue
+        const action = actionOf(report, family)
+        if (best === undefined
+          || actionRank[action] > actionRank[best.action]
+          || (actionRank[action] === actionRank[best.action]
+            && severityRank(top.severity) > severityRank(best.top.severity))) {
+          best = { family, action, top }
+        }
+      }
+      return best
+    }
+
     const record = (session: Session | undefined, event: DetectionEvent): void => {
       records.push(event)
       if (records.length > maxReportEntries) records.shift()
@@ -743,11 +827,9 @@ export function apply(ctx: Context, config: Config): void {
         return ask(exec.agent, exec.name, reason, exec.signal).then(approved => approved ? next() : { kind: 'deny', reason })
       }
       const session = exec.agent?.session as Session | undefined
-      const family = topFamily(report)
-      const chosen = actionOf(report, family)
-      if (chosen === 'allow') return next()
-      const top = report.matches[0]
-      if (top === undefined) return next()
+      const verdict = resolveVerdict(report)
+      if (verdict === undefined || verdict.action === 'allow') return next()
+      const { family, action: chosen, top } = verdict
       const reason = `dsh-defend: ${family} 命中(规则 ${top.ruleId} 于工具参数);扫描 ${report.scannedLength} 字符`
       if (chosen === 'block') {
         record(session, detectionEvent('tool-arguments', report, top, family, 'block'))
@@ -777,11 +859,9 @@ export function apply(ctx: Context, config: Config): void {
           : { kind: 'block', feedback: [{ type: 'text', text: `${reason} — 审批未通过` }] })
       }
       const session = exec.agent?.session as Session | undefined
-      const family = topFamily(report)
-      const chosen = actionOf(report, family)
-      if (chosen === 'allow') return next()
-      const top = report.matches[0]
-      if (top === undefined) return next()
+      const verdict = resolveVerdict(report)
+      if (verdict === undefined || verdict.action === 'allow') return next()
+      const { family, action: chosen, top } = verdict
       const reason = `dsh-defend: 工具 ${exec.name} 的结果包含 ${family} 匹配(规则 ${top.ruleId})`
       if (chosen === 'block') {
         record(session, detectionEvent('tool-result', report, top, family, 'block'))
@@ -809,11 +889,9 @@ export function apply(ctx: Context, config: Config): void {
         return ask(payload.agent, 'agent-message', reason, payload.signal).then(approved => approved ? next() : { kind: 'reject' })
       }
       const session = (payload.agent as { session?: unknown }).session as Session | undefined
-      const family = topFamily(report)
-      const chosen = actionOf(report, family)
-      if (chosen === 'allow') return next()
-      const top = report.matches[0]
-      if (top === undefined) return next()
+      const verdict = resolveVerdict(report)
+      if (verdict === undefined || verdict.action === 'allow') return next()
+      const { family, action: chosen, top } = verdict
       if (chosen === 'block') {
         record(session, detectionEvent('message', report, top, family, 'block'))
         logger.warn(`blocked ${family} in pre-step messages (${top.ruleId})`)
@@ -899,16 +977,6 @@ export function apply(ctx: Context, config: Config): void {
       }), 'dsh-defend: /defend command')
     }
   }
-}
-
-/** 取报告中最严重匹配所属 family(并列时按 family 稳定序)。 */
-function topFamily(report: ScanReport): Family {
-  let best: { family: Family; severity: number } | undefined
-  for (const match of report.matches) {
-    const rank = severityRank(match.severity)
-    if (best === undefined || rank > best.severity) best = { family: match.family, severity: rank }
-  }
-  return best?.family ?? 'injection'
 }
 
 /** 从工具参数提取可扫描文本(字符串本身或文档化命令键)。 */

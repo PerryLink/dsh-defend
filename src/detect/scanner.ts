@@ -129,17 +129,22 @@ export function buildScanner(): Scanner {
         regex.lastIndex = 0
         let found: RegExpExecArray | null
         try {
-          found = regex.exec(scanned)
+          // A low-entropy earlier match must not hide a later real secret of
+          // the same rule: keep scanning the rest of the text for this regex
+          // until a match passes the entropy gate (or the text ends).
+          do {
+            found = regex.exec(scanned)
+            if (found === null) break
+            if (rule.family !== 'secret' || minSecretEntropy <= 0 || shannonEntropy(found[0]) >= minSecretEntropy) break
+            if (!regex.global || found[0].length === 0) {
+              found = null
+              break
+            }
+          } while (true)
         } catch {
           continue // A hostile regex could never get here (rules are trusted); fail per-rule.
         }
         if (found === null) continue
-        // Secret regexes over-match on low-diversity text; require enough
-        // entropy before admitting the hit (the matched text is scored here
-        // and never carried into the match record).
-        if (rule.family === 'secret' && minSecretEntropy > 0 && shannonEntropy(found[0]) < minSecretEntropy) {
-          continue
-        }
         const secretType = rule.family === 'secret' ? SECRET_TYPE_BY_RULE_ID.get(rule.id) : undefined
         admit({
           ruleId: rule.id,

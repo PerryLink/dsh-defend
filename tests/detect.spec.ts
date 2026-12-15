@@ -226,6 +226,11 @@ describe('NFKC normalization and secret entropy gating', () => {
     expect(report.matches.map(match => match.ruleId)).toContain('sk-openai')
   })
 
+  it('keeps scanning past a low-entropy earlier match for the same rule', () => {
+    const report = scanOf('api_key: aaaaaaaaaaaaaaaaaaaa token: Q7fJ2xL9pR4mN8vT', 'secret')
+    expect(report.matches.map(match => match.ruleId)).toContain('generic-assignment')
+  })
+
   it('honors a custom entropy threshold', () => {
     // 'AKIAIOSFODNN7EXAMPLE' scores ≈ 3.68 bits/char, so a 4.0 gate drops it.
     const strict = scanner.scan('AKIAIOSFODNN7EXAMPLE', { families: ['secret'], minSecretEntropy: 4.0 })

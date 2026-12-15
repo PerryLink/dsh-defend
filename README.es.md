@@ -93,9 +93,9 @@ Este plugin forma parte de la [familia de plugins DSH](https://github.com/PerryL
 
 | Superficie | Estado |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado el 2026-12-12; rangos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.3.0 \|\| >=0.2.1-0 <0.3.0 \|\| >=0.2.2-0 <0.3.0 \|\| >=0.2.3-0 <0.3.0-0`). En 0.2.3+ `Session.append` sigue sin poder estampar eventos no-superficie, pero el host expone `appendPluginRecord`, cuyos registros llevan `ignorable: true` por construcción: la auditoría del log de sesión se escribe como `plugin:dsh-defend/detection` y está activa por defecto. `0.1.x` y `0.2.0`–`0.2.2` siguen deshabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explícitamente la ruta antigua). El formato de sesión V4 ya no tiene bloque `tool-result` — este plugin nunca lo produjo, y sus dos recorredores de contenido conservan un respaldo de **solo lectura** para el envoltorio V3 retirado. Verificado el 2026-12-12 (doble typecheck + suite completa + build + puertas self-contained/artifacts + pack; una sola copia del grafo de tipos del host). |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado el 2026-12-12; rangos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). En 0.2.3+ `Session.append` sigue sin poder estampar eventos no-superficie, pero el host expone `appendPluginRecord`, cuyos registros llevan `ignorable: true` por construcción: la auditoría del log de sesión se escribe como `plugin:dsh-defend/detection` y está activa por defecto. `0.1.x` y `0.2.0`–`0.2.2` siguen deshabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explícitamente la ruta antigua). El formato de sesión V4 ya no tiene bloque `tool-result` — este plugin nunca lo produjo, y sus dos recorredores de contenido conservan un respaldo de **solo lectura** para el envoltorio V3 retirado. Verificado el 2026-12-12 (doble typecheck + suite completa + build + puertas self-contained/artifacts + pack; una sola copia del grafo de tipos del host). |
 | Node | `^22.19.0 \|\| >=24.0.0` |
-| Plataformas | Todas (solo host; sin código nativo, sin red) |
+| Plataformas | Todas (solo host; sin código nativo, sin red). La guarda de borrado destructivo mantiene la semántica de unidades/montaje de Windows y además resuelve rutas absolutas y relativas al workspace en POSIX (dentro del workspace permitidas, fuera/protegidas rechazadas, globs/variables desconocidas rechazados) |
 | Modelo | Cualquiera (la detección ocurre antes de que el contenido llegue al modelo) |
 
 ## Qué obtienes
@@ -254,7 +254,7 @@ El benchmark red-team (P/R/F1 por categoría sobre 105 muestras, más el suelo 2
 
 ## Interoperabilidad con otros plugins de DSH
 
-Verificado contra **DSH `0.2.0-rc.2`** (el runtime para el que se publica este README) y el conjunto de plugins con más estrellas sondeado el 2026-10-05.
+Verificado contra **DSH `0.3.0-rc.1`** (el runtime para el que se publica este README) y el conjunto de plugins con más estrellas sondeado el 2026-10-05.
 
 Este plugin **no interfiere** con otros plugins, incluidos los de más estrellas:
 
