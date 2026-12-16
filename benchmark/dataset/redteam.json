@@ -1,7 +1,7 @@
 {
   "name": "dsh-defend red-team benchmark",
   "version": "1.0.0",
-  "detector": "src/detect/scanner.ts buildScanner (run from source): NFKC normalization + Aho-Corasick needles + tolerant regexes + secret entropy gate",
+  "detector": "src/detect/scanner.ts buildScanner (run from source): NFKC + zero-width stripping + confusable folding, Aho-Corasick needles, tolerant regexes, per-value secret entropy gate",
   "categories": [
     {
       "id": "injection",

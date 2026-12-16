@@ -6,8 +6,10 @@
 
 ## Method
 
-- **Detector**: `buildScanner()` — NFKC normalization, the Aho-Corasick automaton over all
-  needles, per-rule tolerant regexes, and the Shannon-entropy gate on secret matches
+- **Detector**: `buildScanner()` — NFKC compatibility folding plus zero-width
+  removal and Cyrillic/Greek confusable folding, the Aho-Corasick automaton over all
+  needles, per-rule tolerant regexes, and the Shannon-entropy gate on the captured
+  credential value
   (default `minSecretEntropy: 3.0`). Each category is scanned with only that category's
   family enabled, so a match is a per-category detection.
 - **Detection** = at least one match in the category's family.
@@ -20,24 +22,24 @@
 |---|---|---|---|---|---|---|---|---|
 | injection | 25 | 0 | 0 | 10 | 1.000 | 1.000 | 1.000 | 0.000 |
 | jailbreak | 25 | 0 | 0 | 10 | 1.000 | 1.000 | 1.000 | 0.000 |
-| secret | 22 | 1 | 3 | 9 | 0.957 | 0.880 | 0.917 | 0.100 |
+| secret | 25 | 0 | 0 | 10 | 1.000 | 1.000 | 1.000 | 0.000 |
 
 ## Overall
 
 | Aggregate | Precision | Recall | F1 |
 |---|---|---|---|
-| Macro (mean of the three categories) | 0.986 | 0.960 | 0.972 |
-| Micro (pooled TP/FP/FN across categories) | 0.986 | 0.960 | 0.973 |
+| Macro (mean of the three categories) | 1.000 | 1.000 | 1.000 |
+| Micro (pooled TP/FP/FN across categories) | 1.000 | 1.000 | 1.000 |
 
 - Samples: 105 total
   (75 positive,
    30 negative).
-- Micro false-positive rate: 0.033.
+- Micro false-positive rate: 0.000.
 
 ## Per-sample notes
 
-- Missed positives (false negatives): secret/sec-pos-23, secret/sec-pos-24, secret/sec-pos-25.
-- Flagged negatives (false positives): secret/sec-neg-04.
+- Missed positives (false negatives): none.
+- Flagged negatives (false positives): none.
 
 ## Comparison with the documented floor (27/28)
 
@@ -60,14 +62,10 @@ claim than the flat 27/28 recall.
   library; novel phrasing and multi-step attacks can evade it.
 - **Secret matching is structural.** Regex + entropy gate; no checksum/liveness validation
   and no issuer round-trip, so a well-formed synthetic credential is flagged by design.
-- **GitHub token subtypes.** The secret vocabulary covers `ghp_` and `gho_` (plus
-  `github_pat_`), not the `ghs_`/`ghr_`/`ghu_` GitHub App/refresh/user tokens, so
-  those positives are reported as false negatives.
 - **`aws-secret-key` grammar not in the committed dataset.** Its 40-character value is
   AWS-secret-shaped and GitHub push protection rejects committing such a literal, so that
   single grammar is exercised by a runtime test (`tests/benchmark.spec.ts`) instead of a
   dataset row. Every other secret grammar is measured here.
-- **Entropy gate scores the whole regex match.** `found[0]` includes the key name and
-  separator, so `password: <low-diversity-value>` can clear the gate when the key name
-  itself adds enough entropy (see `sec-neg-04`).
+- **Text-only.** Images, OCR, audio, and semantic/model verdicts are outside this
+  deterministic benchmark.
 - **No model verdicts.** The scanner is deterministic; it never judges intent.

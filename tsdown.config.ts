@@ -1,17 +1,19 @@
 /**
- * Build faces for dsh-defend. The plugin is host-only: one ESM bundle from
- * `src/index.ts` lands at `lib/index.js`, while `scripts/prepare.mjs` emits
- * the matching declaration tree into `lib/types` through tsc
- * (`tsconfig.json`). There are no runtime dependencies — every import from
- * the `@deepseek-ai/*` peers is type-only, so the bundle is self-contained
- * and the declared peers stay external by construction.
+ * Build faces for dsh-defend. The host plugin bundle and the public scanner
+ * subpath are emitted as separate ESM entries (`lib/index.js` and
+ * `lib/detect.js`); `scripts/prepare.mjs` emits the matching declaration tree
+ * into `lib/types` through tsc (`tsconfig.json`). Host packages stay external
+ * peers, and the scanner entry has no host-package imports at all.
  */
 
 import { defineConfig } from 'tsdown'
 
 export default defineConfig({
   name: 'dsh-defend',
-  entry: { index: 'src/index.ts' },
+  entry: {
+    index: 'src/index.ts',
+    detect: 'src/detect/index.ts',
+  },
   outDir: 'lib',
   format: ['esm'],
   platform: 'node',

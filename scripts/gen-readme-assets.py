@@ -1,35 +1,43 @@
 #!/usr/bin/env python3
-"""README visuals for dsh-defend: one hero banner + one pipeline diagram.
+"""README visuals for dsh-defend: one hero banner, one pipeline diagram, and the benchmark chart.
 
-Both figures are derived from the code in this repo, not from the prose:
+The figures and chart are derived from this repo, not from the prose:
 
-  * three interception seams — `agent/pre-step` (user messages),
-    `tools/pre-execute` (tool arguments), `tools/post-execute` (tool results);
-  * one scan core — NFKC normalize, 10,000-char head cap, a single
+  * core interception seams — `agent/pre-step` (final messages),
+    `tools/pre-execute` (tool arguments), `tools/post-execute` (results), plus
+    audit-only system-prompt/tool-description/model-output observation;
+  * one scan core — NFKC + zero-width/confusable normalization, 160,000-char cap, a single
     Aho-Corasick automaton over every needle plus per-rule regexes, the
     secret-entropy gate, one match per rule (src/detect/scanner.ts);
   * three-tier verdict — allow / ask / block, `ask` going through
     `ctx.approval` and failing closed without an answerer (src/index.ts);
-  * the prepended destructive-delete guard riding `tools/pre-execute`
+  * the prepended destructive-delete guard riding `tools/pre-execute`, and
+    the monotonic `tools.guard` backstop for configured block tiers
     (deny/ask, dry-run markers pass);
-  * the sanitized `defend/detection` audit event — rule id, family,
+  * the sanitized `plugin:dsh-defend/detection` audit event — rule id, family,
     severity, decision, never the matched text.
+  * the benchmark chart reads the committed benchmark/results.json (per-category
+    F1 plus the three-category macro mean) rather than hand-copied numbers.
 
 Hero: the evidence a scan leaves behind — a scan ledger of real rule ids
 (`ii-001`, `jd-013`, `sk-openai`, the delete guard) with their verdicts and
 one redacted credential, closed by the audit stream. It is deliberately NOT
 the pipeline drawing; the pipeline is the second figure.
 
-Flow: a three-lane convergence — the three seams merge through a bus into
+Flow: a core-lane convergence — the core seams merge through a bus into
 one scan core, the core fans out into the allow/ask/block tiers, the
 early-exit "no match" path sits under the core, the delete guard is an
 inline side-check on the tool-argument lane, and the audit band closes the
-bottom. No row of five boxes with arrows.
+bottom. Context surfaces (system prompt, tool descriptions) and committed
+model output are audit-only add-ons and are called out in the header text.
+No row of five boxes with arrows.
 
-Fonts: Microsoft YaHei (msyh.ttc / msyhbd.ttc) for CJK, Consolas for mono.
+Fonts: Microsoft YaHei (msyh.ttc / msyhbd.ttc) for CJK, Consolas for mono,
+resolved from the Windows font directory or its WSL mirror.
 Run:  python scripts/gen-readme-assets.py
 """
 import os
+import json
 from html import escape
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -37,14 +45,20 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'docs', 'assets')
 
-FONT_CJK = r'C:\Windows\Fonts\msyh.ttc'
-FONT_CJK_BOLD = r'C:\Windows\Fonts\msyhbd.ttc'
-FONT_MONO = r'C:\Windows\Fonts\consola.ttf'
-FONT_EN = r'C:\Windows\Fonts\segoeui.ttf'
-FONT_EN_BOLD = r'C:\Windows\Fonts\segoeuib.ttf'
-for _p in (FONT_CJK, FONT_CJK_BOLD, FONT_MONO, FONT_EN, FONT_EN_BOLD):
-    if not os.path.exists(_p):
-        raise SystemExit(f'FATAL: font missing: {_p}')
+def find_font(name):
+    """Use the Windows font directory directly, or its /mnt/c mirror under WSL."""
+    for directory in (r'C:\Windows\Fonts', '/mnt/c/Windows/Fonts'):
+        path = os.path.join(directory, name)
+        if os.path.exists(path):
+            return path
+    raise SystemExit(f'FATAL: font missing: {name}')
+
+
+FONT_CJK = find_font('msyh.ttc')
+FONT_CJK_BOLD = find_font('msyhbd.ttc')
+FONT_MONO = find_font('consola.ttf')
+FONT_EN = find_font('segoeui.ttf')
+FONT_EN_BOLD = find_font('segoeuib.ttf')
 
 SKIN = {
     'light': dict(
@@ -171,11 +185,11 @@ def shield(img, x, y, w, h, color):
 HERO = {
     'zh': dict(
         kicker='DeepSeek Harness · 安全插件',
-        value=['三道闸拦在模型与工具之前。', '命中即裁决，全程可审计。'],
-        sub='62 条规则，一次 Aho-Corasick 通行。',
-        meta='三处拦截点 · 失败关闭 · 无网络 · 无原生依赖',
+        value=['每道 seam 都拦在模型与工具之前。', '命中即裁决，全程可审计。'],
+        sub='72 条规则，一次 Aho-Corasick 通行。',
+        meta='核心 seam + 上下文审计 · 失败关闭 · 无网络 · 无原生依赖',
         foot='Apache-2.0 · github.com/PerryLink/dsh-defend',
-        legend=['注入 / 越狱 50', '密钥语法 12'],
+        legend=['注入 / 越狱 50', '密钥语法 22'],
         win_head='检测层 · 命中即裁决',
         rows=[
             dict(id='ii-001', family='注入', sev='high',
@@ -194,17 +208,17 @@ HERO = {
         guard_cmd='Remove-Item -Recurse .',
         guard_note='无显式绝对路径 → 拒绝',
         guard_verdict='deny', guard_gloss='拒绝',
-        audit_key='defend/detection',
+        audit_key='plugin:dsh-defend/detection',
         audit_fields='规则 id · family · 严重度 · 决策',
         audit_never='无匹配文本',
     ),
     'en': dict(
         kicker='DeepSeek Harness · security plugin',
-        value=['Three gates before any trust.', 'Every decision is audited.'],
-        sub='62 rules, one Aho-Corasick pass.',
-        meta='three seams · fail closed · no network',
+        value=['Every seam is decided before trust.', 'Every decision is audited.'],
+        sub='72 rules, one Aho-Corasick pass.',
+        meta='core seams + context audit · fail closed · no network',
         foot='Apache-2.0 · github.com/PerryLink/dsh-defend',
-        legend=['injection / jailbreak 50', 'secret grammars 12'],
+        legend=['injection / jailbreak 50', 'secret grammars 22'],
         win_head='detection layer · decide on hit',
         rows=[
             dict(id='ii-001', family='injection', sev='high',
@@ -223,8 +237,8 @@ HERO = {
         guard_cmd='Remove-Item -Recurse .',
         guard_note='no explicit absolute path → denied',
         guard_verdict='deny', guard_gloss='denied',
-        audit_key='defend/detection',
-        audit_fields='rule id · family · severity · decision',
+        audit_key='plugin:dsh-defend/detection',
+        audit_fields='id · family · severity · decision',
         audit_never='never matched text',
     ),
 }
@@ -278,7 +292,7 @@ def hero(lang, skin):
                   fg=s['sub'] if skin == 'light' else s['sub'], bg=s['pill'],
                   kind='cjk' if lang == 'zh' else 'en', dot=dot) + 12
         d = ImageDraw.Draw(img)
-    d.text((x1 - 6, 64), '62 RULES', font=font(17, 'mono'), fill=hx(s['faint']),
+    d.text((x1 - 6, 64), '72 RULES', font=font(17, 'mono'), fill=hx(s['faint']),
            anchor='ra')
 
     # window
@@ -286,7 +300,7 @@ def hero(lang, skin):
     d = ImageDraw.Draw(img)
     fh = fit(d, H['win_head'], 470, 20, 'cjk_bold' if lang == 'zh' else 'en_bold')
     d.text((x0 + 28, 118), H['win_head'], font=fh, fill=hx(s['text']))
-    d.text((x1 - 28, 121), 'Aho-Corasick · NFKC · 10k chars', font=font(17, 'mono'),
+    d.text((x1 - 28, 121), 'Aho-Corasick · NFKC · 160k chars', font=font(17, 'mono'),
            fill=hx(s['faint']), anchor='ra')
     d.line([x0 + 28, 148, x1 - 28, 148], fill=hx(s['grid']), width=2)
 
@@ -379,10 +393,10 @@ def hero(lang, skin):
 
     # audit ribbon
     d.line([x0, 480, x1, 480], fill=hx(s['grid']), width=2)
-    d.text((x0, 493), H['audit_key'], font=font(18, 'mono'), fill=hx(s['accent']))
-    ktw = d.textlength(H['audit_key'], font=font(18, 'mono'))
+    d.text((x0, 493), H['audit_key'], font=font(16, 'mono'), fill=hx(s['accent']))
+    ktw = d.textlength(H['audit_key'], font=font(16, 'mono'))
     d.text((x0 + ktw + 18, 495), H['audit_fields'],
-           font=font(16, 'cjk' if lang == 'zh' else 'en'), fill=hx(s['sub']))
+           font=font(15, 'cjk' if lang == 'zh' else 'en'), fill=hx(s['sub']))
     d.text((x1, 495), H['audit_never'], font=font(16, 'cjk_bold' if lang == 'zh' else 'en_bold'),
            fill=hx(s['block']), anchor='ra')
 
@@ -444,7 +458,7 @@ def flow_svg(skin):
         add(g + '/>')
 
     add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
-        f'viewBox="0 0 {W} {H}" role="img" aria-label="dsh-defend detection pipeline: three interception seams converge on one scan core, which fans out into allow, ask and block verdicts, with an inline destructive-delete guard and a sanitized audit band">')
+        f'viewBox="0 0 {W} {H}" role="img" aria-label="dsh-defend detection pipeline: core interception seams plus audit-only context surfaces converge on one scan core, which fans out into allow, ask and block verdicts, with an inline destructive-delete guard and a sanitized audit band">')
     add('<title>dsh-defend · detection pipeline</title>')
     add('<defs>')
     add('<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">'
@@ -463,10 +477,10 @@ def flow_svg(skin):
 
     # header
     txt(44, 50, 'dsh-defend · detection pipeline', 24, s['text'], '700')
-    txt(44, 78, 'three seams → one automaton pass → allow / ask / block → one audit event',
+    txt(44, 78, 'core seams + context audit → one automaton pass → allow / ask / block → one audit event',
         15, s['sub'])
     txt(1056, 46, 'src/index.ts · src/detect/scanner.ts', 14, s['faint'], mono=True, anchor='end')
-    txt(1056, 72, '62 rules = 50 patterns + 12 secret grammars', 14, s['accent'], mono=True, anchor='end')
+    txt(1056, 72, '72 rules = 50 patterns + 22 secret grammars', 14, s['accent'], mono=True, anchor='end')
 
     # ── lanes
     lane_x0, lane_w = 44, 256
@@ -501,8 +515,8 @@ def flow_svg(skin):
     line(cx0 + 24, cy0 + 50, cx0 + cw - 24, cy0 + 50, s['grid'], 1.5)
 
     steps = [
-        ('01', 'NFKC normalize', 'lookalike Unicode folds to ASCII'),
-        ('02', '10k-char head cap', 'only the head is scanned'),
+        ('01', 'NFKC + zero-width', 'confusables fold; controls stripped'),
+        ('02', '160k-char scan cap', 'only the head is scanned'),
         ('03', 'needles + per-rule regex', 'one automaton over every needle'),
         ('04', 'entropy ≥ 3.0', 'one match per rule · secrets type-only'),
     ]
@@ -513,7 +527,7 @@ def flow_svg(skin):
         txt(cx0 + 56, ry, head, 16, s['text'], '600', mono=True)
         txt(cx0 + 56, ry + 17, note, 14, s['faint'])
     line(cx0 + 24, cy0 + ch - 34, cx0 + cw - 24, cy0 + ch - 34, s['grid'], 1.5)
-    txt(cx0 + 24, cy0 + ch - 13, '50 patterns + 12 secret grammars', 14, s['faint'], mono=True)
+    txt(cx0 + 24, cy0 + ch - 13, '50 patterns + 22 secret grammars', 14, s['faint'], mono=True)
 
     # ── decision column
     dx0, dw = 752, 304
@@ -558,14 +572,14 @@ def flow_svg(skin):
     rect(44, ay, 1012, 74, 16, s['card'], s['card_edge'], shadow=True)
     line(904, 428, 904, ay, s['faint'], 1.6, dash='5 5')
     txt(912, 458, 'every verdict, one event', 14, s['faint'])
-    txt(66, ay + 26, 'defend/detection', 15, s['accent'], '600', mono=True)
-    txt(228, ay + 26, 'rule id · family · category · severity · decision · secretType',
+    txt(66, ay + 26, 'plugin:dsh-defend/detection', 15, s['accent'], '600', mono=True)
+    txt(360, ay + 26, 'rule id · family · severity · decision · secretType',
         14, s['sub'])
     txt(1034, ay + 26, 'never matched text', 14, s['block'], '700', anchor='end')
     txt(66, ay + 54, 'append-only session event · ring buffer 200 → /defend · defend_report',
         14, s['faint'])
 
-    txt(44, 610, 'Apache-2.0 · PerryLink DSH plugin family · 3 seams · 3 tiers · fail closed',
+    txt(44, 610, 'Apache-2.0 · PerryLink DSH plugin family · core seams + context audit · 3 tiers · fail closed',
         14, s['faint'])
 
     add('</svg>')
@@ -575,12 +589,87 @@ def flow_svg(skin):
     print(f'wrote {os.path.relpath(path, ROOT)}')
 
 
+def evidence_chart():
+    """Render benchmark/results.json as the README evidence chart."""
+    with open(os.path.join(ROOT, 'benchmark', 'results.json'), encoding='utf-8') as handle:
+        results = json.load(handle)
+
+    w, h = 2560, 728
+    img = gradient(w, h, '#101a2b', '#080c13')
+    d = ImageDraw.Draw(img)
+    text, sub, faint = hx('#eef2fa'), hx('#a8b1c4'), hx('#7f8a9f')
+    grid, track = hx('#1c2638'), hx('#182032')
+    colors = {
+        'injection': hx('#7895ff'),
+        'jailbreak': hx('#bda5f2'),
+        'secret': hx('#f0a0b6'),
+        'macro': hx('#6fd3ac'),
+    }
+
+    m, bar_x0, bar_w = 110, 590, 1540
+    samples = sum(category['total'] for category in results['perCategory'])
+    positives = sum(category['positives'] for category in results['perCategory'])
+    d.text((m, 62), 'dsh-defend red-team benchmark — per-category F1',
+           font=font(46, 'en_bold'), fill=text)
+    d.text((m, 142),
+           f'{samples} samples ({positives} positive / {samples - positives} negative) · '
+           'from benchmark/RESULTS.md in this repo',
+           font=font(25, 'en'), fill=sub)
+    d.text((w - m, 82), 'Apache-2.0 · PerryLink/dsh-defend',
+           font=font(22, 'mono'), fill=faint, anchor='ra')
+
+    rows = [(category['id'], category['f1']) for category in results['perCategory']]
+    rows.append(('macro F1 (3-category mean)', results['overall']['macro']['f1']))
+    row_y0, row_step = 262, 96
+
+    # quarter gridlines behind the bars
+    for i in range(1, 4):
+        x = bar_x0 + int(bar_w * i / 4)
+        d.line([(x, row_y0 - 38), (x, row_y0 + row_step * (len(rows) - 1) + 34)],
+               fill=grid, width=2)
+
+    for i, (name, value) in enumerate(rows):
+        row_y = row_y0 + i * row_step
+        is_macro = name.startswith('macro')
+        color = colors['macro'] if is_macro else colors.get(name, colors['injection'])
+        d.text((bar_x0 - 34, row_y), name, font=font(32, 'en_bold'), fill=text, anchor='rm')
+        d.rounded_rectangle([bar_x0, row_y - 21, bar_x0 + bar_w, row_y + 21],
+                            radius=14, fill=track)
+        filled = max(0.001, min(1.0, float(value)))
+        d.rounded_rectangle([bar_x0, row_y - 21, bar_x0 + int(bar_w * filled), row_y + 21],
+                            radius=14, fill=color)
+        d.text((bar_x0 + bar_w + 34, row_y), f'{float(value):.3f}',
+               font=font(34, 'mono'), fill=text, anchor='lm')
+
+    by_id = {entry['id']: entry for entry in results['perCategory']}
+    secret = by_id['secret']
+    injection = by_id['injection']
+    jailbreak = by_id['jailbreak']
+    d.line([(m, 628), (w - m, 628)], fill=grid, width=2)
+    d.text((m, 648),
+           'Source: benchmark/results.json in this repository (repo-measured by the shipped '
+           'src/detect scanner; regenerate with node --experimental-strip-types '
+           'benchmark/run.mjs).',
+           font=font(21, 'en'), fill=faint)
+    d.text((m, 682),
+           f"secret: {secret['tp']} TP / {secret['fp']} FP / {secret['fn']} FN, "
+           f"FPR {secret['fpr']:.3f} · injection and jailbreak: "
+           f"{injection['tp']} TP and {injection['fp']} FP each · the same report reproduces "
+           "the README's 27/28 fixture floor.",
+           font=font(21, 'en'), fill=faint)
+
+    path = os.path.join(OUT, 'dsh-defend-evidence.png')
+    img.save(path, 'PNG', optimize=True)
+    print(f'wrote {os.path.relpath(path, ROOT)}')
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for skin in ('light', 'dark'):
         for lang in ('zh', 'en'):
             hero(lang, skin)
         flow_svg(skin)
+    evidence_chart()
 
 
 if __name__ == '__main__':

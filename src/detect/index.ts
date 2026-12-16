@@ -25,12 +25,13 @@ export { INJECTION_JAILBREAK_RULES, INJECTION_RULES, JAILBREAK_RULES } from './r
 export { SECRET_RULES, SECRET_TYPE_BY_RULE_ID } from './secrets.ts'
 export { detectOverride } from './override.ts'
 export type { OverrideHit } from './override.ts'
+export { normalizeForScan } from './normalize.ts'
+export { RULE_PACK_VERSION } from './version.ts'
 export { DEFAULT_MIN_SECRET_ENTROPY, shannonEntropy, charClassCount } from './entropy.ts'
 export type { Scanner, ScanOptions } from './scanner.ts'
 export {
   buildScanner,
   safeSnippet,
-  normalizeNfkc,
   DEFAULT_MAX_SCAN_CHARS,
   DEFAULT_MAX_MATCHES,
 } from './scanner.ts'

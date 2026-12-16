@@ -12,6 +12,9 @@ export type Severity = 'low' | 'medium' | 'high' | 'critical'
 /** Detector family — decides which guard configuration and action applies. */
 export type Family = 'injection' | 'jailbreak' | 'secret'
 
+/** Decision tier for a scan hit or a configured surface. */
+export type DetectionAction = 'allow' | 'ask' | 'block'
+
 /** Every {@link Severity}, in ascending order, for ordering and validation. */
 export const SEVERITIES: readonly Severity[] = ['low', 'medium', 'high', 'critical']
 
@@ -29,10 +32,25 @@ export const FAMILIES: readonly Family[] = ['injection', 'jailbreak', 'secret']
  * `ContentBlockMap` since V4). The literal is deliberately kept as-is so
  * existing audit events stay readable.
  */
-export type Surface = 'message' | 'tool-arguments' | 'tool-result' | 'model-output'
+export type Surface =
+  | 'message'
+  | 'tool-arguments'
+  | 'tool-result'
+  | 'model-output'
+  | 'runtime-context'
+  | 'system-prompt'
+  | 'tool-description'
 
 /** Every {@link Surface}, for closed-enum validation. */
-export const SURFACES: readonly Surface[] = ['message', 'tool-arguments', 'tool-result', 'model-output']
+export const SURFACES: readonly Surface[] = [
+  'message',
+  'tool-arguments',
+  'tool-result',
+  'model-output',
+  'runtime-context',
+  'system-prompt',
+  'tool-description',
+]
 
 /**
  * Rank of one severity, for max/compare operations. Higher rank = more
@@ -61,6 +79,11 @@ export interface Rule {
   readonly needles: readonly string[]
   /** Tolerant patterns for delimiter tricks, obfuscation, and paraphrases. */
   readonly regexes: readonly RegExp[]
+  /**
+   * For a secret regex with a capture group holding only the credential value,
+   * run the entropy gate against that group instead of the whole match.
+   */
+  readonly secretValueGroup?: number
 }
 
 /**

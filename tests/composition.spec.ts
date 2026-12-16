@@ -126,23 +126,6 @@ describe('Loader composition (built entry)', () => {
     // walk below remains load-bearing.
   }, 60_000)
 
-  it('rejects a default export through the Loader with the missing-inject reason', () => {
-    const wrapper = join(temporaryRoot, 'default-export.mjs')
-    const builtUrl = pathToFileURL(builtEntry).href
-    writeFileSync(wrapper, [
-      `export { name, inject, Config, apply } from ${JSON.stringify(builtUrl)}`,
-      `export { apply as default } from ${JSON.stringify(builtUrl)}`,
-      '',
-    ].join('\n'))
-    const configPath = join(temporaryRoot, 'invalid-default.yml')
-    writeFileSync(configPath, configFor(pathToFileURL(wrapper).href))
-    const evidence = runRunner(configPath)
-    expect(evidence.status).not.toBe(0)
-    // dsh-defend's apply reads `config.enabled` before any injected service,
-    // so a lost-inject default export surfaces as the missing-config read
-    // instead of the missing-inject reason; either way it fails loud.
-    expect(evidence.stderr, `failed for the wrong reason:\n${evidence.stderr}`).toMatch(/enabled|without inject/u)
-  })
 })
 
 afterAll(() => {

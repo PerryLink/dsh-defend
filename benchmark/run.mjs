@@ -1,14 +1,16 @@
 // benchmark/run.mjs — deterministic red-team benchmark runner for dsh-defend.
 //
-// Runs the real scanner (src/detect/scanner.ts: NFKC normalization + Aho-Corasick
-// needles + tolerant regexes + the secret entropy gate) over the labeled dataset,
+// Runs the real scanner (src/detect/scanner.ts: NFKC/zero-width/confusable
+// normalization + Aho-Corasick needles + tolerant regexes + the secret
+// entropy gate) over the labeled dataset,
 // one category family at a time, then writes:
 //   benchmark/results.json  — per-category confusion matrix + P/R/F1 + per-sample verdict
 //   benchmark/RESULTS.md    — the human-readable report, including a comparison with
 //                             the documented 27/28 detection floor on the upstream fixture
 //
-// The scanner is published only as TypeScript source (src/detect), so the runner
-// imports it directly and is launched through Node's type stripping — the engines
+// The scanner is also published as the `dsh-defend/detect` subpath, but this
+// runner imports the TypeScript source directly so rule edits are measured
+// before a build. It is launched through Node's type stripping — the engines
 // range runs it (Node >= 22.6 with the flag, unflagged by default on >= 23.6):
 //   node --experimental-strip-types benchmark/run.mjs
 // Zero new dependencies, no build step. Exit 0 on success; a malformed dataset or
@@ -106,8 +108,10 @@ const md = `# dsh-defend red-team benchmark results
 
 ## Method
 
-- **Detector**: \`buildScanner()\` — NFKC normalization, the Aho-Corasick automaton over all
-  needles, per-rule tolerant regexes, and the Shannon-entropy gate on secret matches
+- **Detector**: \`buildScanner()\` — NFKC compatibility folding plus zero-width
+  removal and Cyrillic/Greek confusable folding, the Aho-Corasick automaton over all
+  needles, per-rule tolerant regexes, and the Shannon-entropy gate on the captured
+  credential value
   (default \`minSecretEntropy: 3.0\`). Each category is scanned with only that category's
   family enabled, so a match is a per-category detection.
 - **Detection** = at least one match in the category's family.
@@ -158,16 +162,12 @@ claim than the flat 27/28 recall.
   library; novel phrasing and multi-step attacks can evade it.
 - **Secret matching is structural.** Regex + entropy gate; no checksum/liveness validation
   and no issuer round-trip, so a well-formed synthetic credential is flagged by design.
-- **GitHub token subtypes.** The secret vocabulary covers \`ghp_\` and \`gho_\` (plus
-  \`github_pat_\`), not the \`ghs_\`/\`ghr_\`/\`ghu_\` GitHub App/refresh/user tokens, so
-  those positives are reported as false negatives.
 - **\`aws-secret-key\` grammar not in the committed dataset.** Its 40-character value is
   AWS-secret-shaped and GitHub push protection rejects committing such a literal, so that
   single grammar is exercised by a runtime test (\`tests/benchmark.spec.ts\`) instead of a
   dataset row. Every other secret grammar is measured here.
-- **Entropy gate scores the whole regex match.** \`found[0]\` includes the key name and
-  separator, so \`password: <low-diversity-value>\` can clear the gate when the key name
-  itself adds enough entropy (see \`sec-neg-04\`).
+- **Text-only.** Images, OCR, audio, and semantic/model verdicts are outside this
+  deterministic benchmark.
 - **No model verdicts.** The scanner is deterministic; it never judges intent.
 `;
 

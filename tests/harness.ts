@@ -20,7 +20,7 @@ import SessionStore from '@deepseek-ai/dsh-session-store'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import * as NativeToolRegistry from '@deepseek-ai/dsh-tool-registry-native'
 import ToolRuntime from '@deepseek-ai/dsh-tools'
-import ApprovalService from '@deepseek-ai/dsh-user-approval'
+import ApprovalService, { type ApprovalRequest } from '@deepseek-ai/dsh-user-approval'
 
 /** How the approval answerer behaves in the harness. */
 export type ApprovalPolicy = 'grant' | 'deny' | 'absent'
@@ -52,6 +52,8 @@ export interface Harness {
   readonly agent: Agent
   /** The fiber this plugin was mounted under; dispose it to prove HMR safety. */
   readonly pluginFiber: Fiber
+  /** Approval requests observed by the answerer chain, in call order. */
+  readonly approvalRequests: readonly ApprovalRequest[]
 }
 
 /** Harness assembly options. */
@@ -62,6 +64,8 @@ export interface HarnessOptions {
   approval?: ApprovalPolicy
   /** Mount the commands service (default true). */
   commands?: boolean
+  /** When set, a minimal workingDirectory service reports this current cwd. */
+  workingDirectory?: string
 }
 
 /**
@@ -112,11 +116,19 @@ export async function mountHarness(options: HarnessOptions = {}): Promise<Harnes
   // be mounted instead of the former minimal stub.
   await ctx.plugin(SystemPrompt)
   if (options.commands !== false) await ctx.plugin(CommandRuntime)
+  if (options.workingDirectory !== undefined) {
+    ctx.provide('workingDirectory', {
+      get: () => options.workingDirectory,
+      host: () => undefined,
+    })
+  }
 
+  const approvalRequests: ApprovalRequest[] = []
   if (options.approval !== 'absent') {
     await ctx.plugin(ApprovalService)
     const policy = options.approval ?? 'grant'
-    ctx.on('approval/request', () => {
+    ctx.on('approval/request', (request) => {
+      approvalRequests.push(request)
       if (policy === 'grant') return Promise.resolve('allowed-once' as const)
       if (policy === 'deny') return Promise.resolve('rejected' as const)
       throw new Error('no answerer')
@@ -127,5 +139,5 @@ export async function mountHarness(options: HarnessOptions = {}): Promise<Harnes
   const pluginFiber = await ctx.plugin(plugin as unknown as import('@deepseek-ai/cordis').Plugin, options.config ?? {})
 
   const agent = makeAgent(session)
-  return { ctx, session, agent, pluginFiber }
+  return { ctx, session, agent, pluginFiber, approvalRequests }
 }

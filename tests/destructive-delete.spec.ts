@@ -108,12 +108,15 @@ describe('reviewDestructiveDelete — script decomposition', () => {
 })
 
 describe.skipIf(process.platform === 'win32')('reviewDestructiveDelete — POSIX path semantics', () => {
-  it('allows workspace-relative and absolute targets inside the workspace', () => {
-    expect(REVIEW('rm -rf build', WORKSPACE)).toBeUndefined()
-    expect(REVIEW('rm -rf ./cache/node_modules', WORKSPACE)).toBeUndefined()
+  it('allows absolute targets inside the current workspace', () => {
     expect(REVIEW(`rm -rf ${path.join(WORKSPACE, 'build')}`, WORKSPACE)).toBeUndefined()
     // Windows cmd-style slash flags remain recognized for Windows spellings.
     expect(REVIEW(`rd /s /q ${path.join(WORKSPACE, 'old-logs')}`, WORKSPACE)).toBeUndefined()
+  })
+
+  it('rejects relative targets because a workdir/cd can redirect them', () => {
+    expect(REVIEW('rm -rf build', WORKSPACE)?.reason).toContain('absolute path')
+    expect(REVIEW('rm -rf ./cache/node_modules', WORKSPACE)?.reason).toContain('absolute path')
   })
 
   it('denies relative/absolute targets outside the workspace and root/glob targets', () => {
@@ -122,6 +125,13 @@ describe.skipIf(process.platform === 'win32')('reviewDestructiveDelete — POSIX
     expect(REVIEW('rm -rf /', WORKSPACE)?.kind).toBe('deny')
     expect(REVIEW('rm -rf *.log', WORKSPACE)?.kind).toBe('deny')
     expect(REVIEW(`rm -rf ${path.join(WORKSPACE, '.')}`, WORKSPACE)?.reason).toContain('workspace root')
+  })
+
+  it('compares POSIX paths case-sensitively', () => {
+    const upper = path.join(os.tmpdir(), 'DSH-DEFEND-SPEC-WORKSPACE')
+    const verdict = REVIEW(`rm -rf ${path.join(upper, 'build')}`, WORKSPACE)
+    expect(verdict?.kind).toBe('deny')
+    expect(verdict?.reason).toContain('workspace')
   })
 })
 
@@ -151,6 +161,23 @@ describe('reviewDestructiveDelete — allow(可静态核实的常规形态)', ()
   it('allows commands with no destructive verb', () => {
     expect(REVIEW('echo hello', WORKSPACE)).toBeUndefined()
     expect(REVIEW('pnpm install', WORKSPACE)).toBeUndefined()
+  })
+
+  it('does not treat PowerShell -Filter as -Recurse', () => {
+    expect(REVIEW(`Remove-Item ${WS}/x.txt -Filter *.txt`, WORKSPACE)).toBeUndefined()
+  })
+
+  it('recognizes rm clusters such as -rfv and the PowerShell ri alias', () => {
+    expect(REVIEW('rm -rfv ~/.dsh', WORKSPACE)?.reason).toContain('protected')
+    expect(REVIEW('ri -r -fo ~/.claude', WORKSPACE)?.reason).toContain('protected')
+    expect(REVIEW('Remove-Item ~/.dsh -rec -Force', WORKSPACE)?.reason).toContain('protected')
+  })
+
+  it('fails closed for recursive deletes on a non-local execution host', () => {
+    const command = `rm -rf ${path.join(WORKSPACE, 'build')}`
+    const verdict = reviewDestructiveDelete(command, { workspace: WORKSPACE, host: { id: 'ssh-dev', cwd: '/srv/app' } })
+    expect(verdict?.kind).toBe('deny')
+    expect(verdict?.reason).toContain('non-local execution target')
   })
 })
 

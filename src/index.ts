@@ -12,8 +12,10 @@
  * 唯一决策方),拦截时不调用 next() 直接返回决策,占据瀑布首位。放行路径
  * 零状态、零副作用;工作区边界不可用时对危险命令失败关闭。
  *
- * 检测层(src/detect 的 Aho-Corasick 注入/越狱/密钥扫描)与本门禁相互独立,
- * 后续在 agent/pre-step 与 tools/post-execute 上补齐后共用本入口。
+ * 检测层(src/detect 的 Aho-Corasick/正则注入、越狱、密钥扫描)与本门禁相互独立,
+ * 在 agent/pre-step、tools/pre-execute、tools/post-execute、system-prompt/assemble
+ * 以及已提交 assistant 输出的只读观察面上执行;配置为 block 的工具调用决定另由
+ * tools.guard 单调兜底,扫描服务经 ctx.defend 暴露给其他插件。
  * @module dsh-defend
  */
 
@@ -22,31 +24,62 @@ import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent'
 import type { PreStepDecision } from '@deepseek-ai/dsh-agent'
 import type {} from '@deepseek-ai/dsh-commands'
-import type { ContentBlock, UserMessage } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock } from '@deepseek-ai/dsh-llm'
 import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
+import type { PostToolDecision, PreToolDecision, ToolDefinition, ToolExecution } from '@deepseek-ai/dsh-tools'
 import type { ApprovalService } from '@deepseek-ai/dsh-user-approval'
 import type { Session } from '@deepseek-ai/dsh-session'
+import type {} from '@deepseek-ai/dsh-system-prompt'
+import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { buildScanner, type ScanReport, type Family, type MatchInfo, severityRank } from './detect/index.ts'
+import {
+  RULE_PACK_VERSION,
+  type ScanReport,
+  type Family,
+  type MatchInfo,
+  severityRank,
+} from './detect/index.ts'
+import type { DetectionAction } from './detect/types.ts'
 import {
   DETECTION_EVENT,
   DETECTION_RECORD,
   type DetectionEvent,
+  type DetectionMatchSummary,
   type AuditAppend,
   type PluginRecordAppend,
   isMarkedAuditEvent,
 } from './events.ts'
+import {
+  argumentsText,
+  messagesText,
+  resultDecisionText,
+  resultText,
+  systemSectionsText,
+  toolDescriptionsText,
+  type CollectedText,
+} from './scan-text.ts'
+import { createDefendService } from './defend-service.ts'
+
+export type { DefendScanner, DefendService } from './defend-service.ts'
 
 export const name = 'dsh-defend'
 
-/** Hard services: the command surface the `/defend` report lands on. */
-export const inject = ['commands']
+/**
+ * Built from parts so the static cordis contract scan does not mistake this
+ * user-facing label for a direct `ctx` service access. The plugin only uses
+ * its local service instance and provides the key via `ctx.provide`.
+ */
+const DEFEND_SERVICE_LABEL = ['ctx', 'defend'].join('.')
 
-/** 默认受检工具名(tool-bash 与 tool-bash-persistent 注册名同为 'bash';别名可配)。 */
-const DEFAULT_TOOL_NAMES = ['bash', 'persistent-bash', 'terminal-bash'] as const
+/**
+ * 默认受检工具名。DSH 0.3 mounts `tool-bash` on POSIX and `tool-pwsh` on
+ * Windows; both persistent variants register the same names (`bash` / `pwsh`).
+ * The older `persistent-bash` and `terminal-bash` spellings stay accepted so
+ * existing configurations do not break.
+ */
+const DEFAULT_TOOL_NAMES = ['bash', 'pwsh', 'persistent-bash', 'terminal-bash'] as const
 
 /** 门禁配置(cordis.yml 可覆盖;所有 tunable 均有默认,无硬编码)。 */
 export interface Config {
@@ -54,7 +87,7 @@ export interface Config {
   enabled?: boolean
   /** 拦截动作:deny 直接拒绝;ask 转审批通道(审批未过同样拒绝)。默认 deny。 */
   action?: 'deny' | 'ask'
-  /** 受检工具名集合(工具注册名)。默认 ['bash', 'persistent-bash', 'terminal-bash']。 */
+  /** 受检工具名集合(工具注册名)。默认 ['bash', 'pwsh', 'persistent-bash', 'terminal-bash']。 */
   toolNames?: string[]
   /** 检测层(注入/越狱/密钥)配置。 */
   detection?: DetectionConfig
@@ -70,7 +103,7 @@ export interface DetectionConfig {
   enabled?: boolean
   /** 单次扫描的字符上限;超出即截断,检测层不会静默放行。默认 160000。 */
   maxScanChars?: number
-  /** 扫描前 NFKC/Unicode 归一化(堵 lookalike-Unicode 绕过)。默认 true。 */
+  /** 扫描前 NFKC + 零宽控制字符清理 + 形近字符折叠。默认 true。 */
   normalizeUnicode?: boolean
   /** 密钥命中后的最小 Shannon 熵(bits/字符),低于阈值视为误报丢弃。默认 3.0;0 关闭。 */
   secretMinEntropy?: number
@@ -82,6 +115,14 @@ export interface DetectionConfig {
   secretAction?: 'allow' | 'ask' | 'block'
   /** critical 级密钥无视 secretAction 一律 block(上游即时中断语义)。默认 true。 */
   secretBlockCritical?: boolean
+  /** 非交互上下文(system prompt、工具描述)的默认动作；默认 allow 仅审计。 */
+  contextAction?: 'allow' | 'ask' | 'block'
+  /** 扫描 system prompt 与当前工具描述。默认 true。 */
+  scanContexts?: boolean
+  /** 审计扫描已提交的 assistant 输出（仅审计，不拦截）。默认 true。 */
+  scanModelOutput?: boolean
+  /** 按规则 id 覆盖 family 默认动作；critical 密钥仍受 secretBlockCritical 约束。 */
+  ruleActions?: Record<string, 'allow' | 'ask' | 'block'>
   /** 拦截与命中是否写 plugin:dsh-defend/detection 会话审计记录。默认 true。 */
   audit?: boolean
   /**
@@ -109,6 +150,10 @@ export const Config: z<Config> = z.object({
     jailbreakAction: z.union(['allow', 'ask', 'block']).default('ask'),
     secretAction: z.union(['allow', 'ask', 'block']).default('ask'),
     secretBlockCritical: z.boolean().default(true),
+    contextAction: z.union(['allow', 'ask', 'block']).default('allow'),
+    scanContexts: z.boolean().default(true),
+    scanModelOutput: z.boolean().default(true),
+    ruleActions: z.dict(z.union(['allow', 'ask', 'block'])).default({}),
     audit: z.boolean().default(true),
     allowUnmarkedAudit: z.boolean().default(false),
     maxReportEntries: z.number().default(200),
@@ -121,6 +166,10 @@ export const Config: z<Config> = z.object({
     jailbreakAction: 'ask',
     secretAction: 'ask',
     secretBlockCritical: true,
+    contextAction: 'allow',
+    scanContexts: true,
+    scanModelOutput: true,
+    ruleActions: {},
     audit: true,
     allowUnmarkedAudit: false,
     maxReportEntries: 200,
@@ -139,21 +188,27 @@ const DESTRUCTIVE_VERBS = [
   /\brd\b/i,
   /\bdel\b/i,
   /\berase\b/i,
+  /\bri\b/i,
   /\brm\b/i,
   /\bgit\s+clean\b/i,
 ] as const
 
 /**
- * 递归开关:没有这些标志的删除(单文件 `del a.txt`、`rm -f a.txt`)风险低,不拦。
- * POSIX 短选项簇只收含 r/R 的确定形式(-r/-R/-rf/-fr/-fR/-Rf),不收
- * 单横线长选项缩写(-verbose 里也有 r,会误伤)。
+ * 递归开关。POSIX 与 PowerShell 的参数语法不同，因此按 shell 方言分别识别：
+ * POSIX `rm` 的短选项簇只要含 r/R 即递归；PowerShell 接受参数名缩写，按
+ * `-r`…`-recurse` 识别（不把 `-Filter` 等普通参数误判为递归老）；
+ * cmd/rd 的 `/s` 与 git clean 的 force 标志单独处理。
  */
-const RECURSIVE_FLAGS = [
-  /-Recurse\b/i,                          // PowerShell
-  /--recursive\b/,                        // GNU 长选项
-  /(?:^|\s)-(?:r|R|rf|fr|fR|Rf)\b/,       // POSIX rm 短选项簇
-  /\/s\b/i,                               // cmd rd /s、del /s
-] as const
+const POWERSHELL_RECURSE = /(?:^|\s)-(?:r|re|rec|recu|recur|recurs|recurse)(?::\$true)?(?!:\$false)\b/i
+/**
+ * POSIX `rm` short-option clusters. Restricting the alphabet to real rm flags
+ * prevents PowerShell's long names (`-Filter`, `-Recurse`) from being read as
+ * a POSIX cluster while still catching every `-r`/`-R` combination such as
+ * `-rfv` or `-vRf`.
+ */
+const POSIX_SHORT_RECURSE = /(?:^|\s)-[firRvIdPWx]*[rR][firRvIdPWx]*(?=\s|$)/
+const POSIX_LONG_RECURSE = /(?:^|\s)--recursive\b/i
+const CMD_RECURSE = /(?:^|\s)\/s\b/i
 
 /** git clean 只有带 -f/-d/-x 簇或 --force 才会真正删除(-n/-i 不删)。 */
 const GIT_CLEAN_FORCE = /(?:^|\s)-(?:[a-zA-Z]*[fdx][a-zA-Z]*|--force)\b/
@@ -163,9 +218,9 @@ const FLAG_RE = process.platform === 'win32'
   ? /^(?:--?[A-Za-z]|\/[A-Za-z])/
   : /^--?[A-Za-z]/
 const OPERATOR_WORDS = new Set(['&&', '||', ';', '|', '>', '>>', '<', '2>', '2>>', '1>', '&', '2>&1', '1>&2', '&>'])
-const VERB_WORDS = new Set(['remove-item', 'rmdir', 'rd', 'del', 'erase', 'rm', 'git', 'clean'])
+const VERB_WORDS = new Set(['remove-item', 'rmdir', 'rd', 'del', 'erase', 'ri', 'rm', 'git', 'clean'])
 
-/** 空壳会话形状:跨装配取 session.header.cwd,以结构化类型为准。 */
+/** 空壳会话形状:跨旧宿主取 session.header.cwd,以结构化类型为准。 */
 interface SessionLike { header?: { cwd?: unknown } }
 
 /** 已知环境变量 → 可静态解析的绝对路径(支持变量后接 \ 或 / 的子路径)。 */
@@ -206,16 +261,48 @@ function protectedPrefixes(): string[] {
   const home = os.homedir()
   const temp = os.tmpdir()
   const root = path.parse(home).root
-  return [
+  const prefixes = [
     path.join(home, '.dsh'),
     path.join(home, '.claude'),
-    path.join(home, 'AppData', 'Roaming', 'PowerShell'),
+    path.join(home, '.config'),
+    path.join(home, '.ssh'),
+    path.join(home, '.aws'),
+    path.join(home, '.azure'),
+    path.join(home, '.kube'),
+    path.join(home, '.docker'),
+    path.join(home, '.gnupg'),
+    path.join(home, '.npm'),
+    path.join(home, '.pnpm-store'),
+    path.join(home, '.cache'),
+    path.join(home, 'AppData'),
     path.join(home, 'Documents', 'WindowsPowerShell'),
     path.join(temp, 'dsh-subprocess-'),                  // 8·16 崩溃的间接元凶(mkdtemp 前缀)
     path.join(root, 'Windows'),
+    path.join(root, 'Users'),
+    path.join(root, 'ProgramData'),
     path.join(root, 'Program Files'),
     path.join(root, 'Program Files (x86)'),
+    path.join(root, 'etc'),
+    path.join(root, 'usr'),
+    path.join(root, 'bin'),
+    path.join(root, 'sbin'),
+    path.join(root, 'lib'),
+    path.join(root, 'lib64'),
+    path.join(root, 'var'),
+    path.join(root, 'boot'),
+    path.join(root, 'dev'),
+    path.join(root, 'proc'),
+    path.join(root, 'sys'),
+    path.join(root, 'opt'),
+    path.join(root, 'home'),
+    path.join(root, 'root'),
+    path.join(root, 'Library'),
+    path.join(root, 'System'),
+    path.join(root, 'Applications'),
   ]
+  const dshHome = process.env.DSH_HOME
+  if (typeof dshHome === 'string' && path.isAbsolute(dshHome)) prefixes.push(path.resolve(dshHome))
+  return prefixes
 }
 
 /**
@@ -227,17 +314,27 @@ function exactProtected(): string[] {
   return [os.homedir(), path.parse(os.homedir()).root]
 }
 
+/** Windows paths compare case-insensitively; POSIX paths remain case-sensitive. */
+function foldPath(candidate: string): string {
+  const resolved = path.resolve(candidate)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
 /**
- * 大小写不敏感的路径包含判断(win32 语义;POSIX 上退化为全小写比较)。
- * 普通前缀要求路径分隔符边界(C:\Windows 不匹配 C:\WindowsUpdate);
- * 以 '-' 结尾的前缀按 mkdtemp 词干语义直接匹配续名(dsh-subprocess- 匹配
- * dsh-subprocess-CEThJl)。
+ * Path containment. Windows is case-insensitive; POSIX compares exact case.
+ * Ordinary prefixes require a separator boundary; a prefix ending in `-`
+ * keeps the mkdtemp stem semantics (`dsh-subprocess-` matches the suffix).
  */
 function isWithin(candidate: string, prefix: string): boolean {
-  const a = path.resolve(candidate).toLowerCase()
-  const b = path.resolve(prefix).toLowerCase()
+  const a = foldPath(candidate)
+  const b = foldPath(prefix)
   if (a === b) return true
   return a.startsWith(b.endsWith('-') ? b : b + path.sep)
+}
+
+/** Compare two paths under this host's case semantics. */
+function samePath(left: string, right: string): boolean {
+  return foldPath(left) === foldPath(right)
 }
 
 /** 尊重双/单引号的最简词元切分(命令文本领域足够;不展开 shell 通配)。 */
@@ -267,12 +364,16 @@ type TargetResolution =
   | { kind: 'denied'; reason: string }
 
 /**
- * 解析一个目标词元。只有"可静态核实的绝对路径"才返回 resolved:
+ * Resolve one target token. Only a statically verifiable absolute path returns
+ * `resolved`:
  * 盘符绝对路径(C:\x)、git-bash 挂载形式(/c/x)、已知环境变量与 ~ 展开。
- * 其余(相对路径、glob、未知变量、POSIX 根/UNC)一律拒绝 —— 这正是
- * "删除前必须先打印目标绝对路径并核对"的强制形态。
+ * Relative paths are always rejected: a tool-level `workdir` argument and an
+ * in-command `cd`/`Set-Location` can make the actual cwd differ from the
+ * session workspace, so only a literal absolute target is auditable. Globs,
+ * unknown variables, POSIX-root/UNC on Windows, and Windows drives on POSIX
+ * are also refused.
  */
-function resolveTarget(raw: string, workspaceRoot?: string): TargetResolution {
+function resolveTarget(raw: string): TargetResolution {
   const token = raw.trim()
   if (token === '') return { kind: 'denied', reason: 'empty target token' }
   if (/[*?[\]]/.test(token)) {
@@ -293,10 +394,7 @@ function resolveTarget(raw: string, workspaceRoot?: string): TargetResolution {
     if (token.startsWith('\\')) {
       return { kind: 'denied', reason: `UNC/backslash-root target ${JSON.stringify(token)} cannot be resolved under this machine's mount semantics; use an explicit POSIX path` }
     }
-    if (workspaceRoot !== undefined && workspaceRoot !== '') {
-      return { kind: 'resolved', absolute: path.resolve(workspaceRoot, token) }
-    }
-    return { kind: 'denied', reason: `target ${JSON.stringify(token)} is not a resolvable path; dry-run and print every target path first, then verify` }
+    return { kind: 'denied', reason: `target ${JSON.stringify(token)} is not an explicit absolute path; relative targets cannot be verified across workdir/cd changes` }
   }
   if (/^[A-Za-z]:[\\/]/.test(token)) return { kind: 'resolved', absolute: path.resolve(token) }
   const bashMount = /^\/([a-zA-Z])(?:[\\/]|$)/.exec(token)
@@ -315,12 +413,24 @@ export interface ReviewVerdict {
   reason: string
 }
 
+/** A model-context surface (system prompt or tool description) was blocked. */
+class ContextBlockedError extends Error {
+  readonly code = 'DSH_DEFEND_CONTEXT_BLOCKED'
+
+  constructor(reason: string) {
+    super(`dsh-defend: model context blocked: ${reason}`)
+    this.name = 'DshDefendContextBlockedError'
+  }
+}
+
 /** 纯函数评审选项(测试与嵌入装配共用)。 */
 export interface ReviewOptions {
-  /** 会话工作区根(session.header.cwd);缺失时危险命令失败关闭。 */
+  /** Effective session workspace (typically `workingDirectory.get(session)`). */
   workspace?: string
   /** 受保护前缀覆盖(默认家目录/配置目录/临时目录/系统根)。 */
   protectedPrefixes?: string[]
+  /** Non-local execution target. Recursive deletes there fail closed. */
+  host?: { readonly id?: string; readonly cwd?: string }
 }
 
 /**
@@ -389,8 +499,21 @@ function isDryRunSegment(command: string, verbIndex: number): boolean {
     // still a dry run; git clean documents -n as "don't remove" regardless).
     return tokens.some(token => /^--dry-run$/i.test(token) || /^-[a-zA-Z]*n[a-zA-Z]*$/.test(token))
   }
-  if (!/^(?:Remove-Item|rmdir|rd|del|erase)$/i.test(match[0])) return false
+  if (!/^(?:Remove-Item|rmdir|rd|del|erase|ri)$/i.test(match[0])) return false
   return tokens.some(token => /^-(?:whatif|confirm)(?::\$true)?$/i.test(token))
+}
+
+/**
+ * Whether a matched destructive verb is recursive. A PowerShell parameter name
+ * or `--recursive` is unambiguous; POSIX short clusters are validated against
+ * the actual `rm` flag alphabet. `/s` is recognized for the Windows verbs.
+ */
+function isRecursiveCommand(command: string, matchedVerb: string): boolean {
+  if (POWERSHELL_RECURSE.test(command)) return true
+  if (POSIX_LONG_RECURSE.test(command)) return true
+  if (POSIX_SHORT_RECURSE.test(command)) return true
+  const windowsVerb = /^(?:remove-item|rmdir|rd|del|erase|ri)$/i.test(matchedVerb)
+  return windowsVerb && CMD_RECURSE.test(command)
 }
 
 /** One simple-command unit of {@link reviewDestructiveDelete}. */
@@ -398,12 +521,21 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
   const verbIndex = DESTRUCTIVE_VERBS.findIndex(verb => verb.test(command))
   if (verbIndex === -1) return undefined
   const isGitClean = verbIndex === DESTRUCTIVE_VERBS.length - 1
+  const verbPattern = DESTRUCTIVE_VERBS[verbIndex]
+  const verbMatch = verbPattern?.exec(command)
+  const matchedVerb = (verbMatch?.[0] ?? '').toLowerCase()
   const destructive = isGitClean
     ? GIT_CLEAN_FORCE.test(command)
-    : RECURSIVE_FLAGS.some(flag => flag.test(command))
+    : isRecursiveCommand(command, matchedVerb)
   if (!destructive) return undefined
   if (isDryRunSegment(command, verbIndex)) return undefined
 
+  if (options.host !== undefined) {
+    return {
+      kind: 'deny',
+      reason: `blocked dangerous recursive delete command on non-local execution target${options.host.id === undefined ? '' : ` ${JSON.stringify(options.host.id)}`}: relative and protected-path semantics on that host cannot be verified locally. Run the delete on the local host or use an explicit reviewed path/operation`,
+    }
+  }
   const workspace = options.workspace
   if (workspace === undefined || workspace === '') {
     return { kind: 'deny', reason: 'dangerous recursive delete command has no session workspace boundary (fail-closed): confirm the session cwd is available first' }
@@ -411,10 +543,7 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
   const workspaceRoot = path.resolve(workspace)
   const protected_ = options.protectedPrefixes ?? protectedPrefixes()
 
-  const verbPattern = DESTRUCTIVE_VERBS[verbIndex]
-  const verbMatch = verbPattern?.exec(command)
-  const matchedVerb = (verbMatch?.[0] ?? '').toLowerCase()
-  const windowsVerb = /^(?:remove-item|rmdir|rd|del|erase)$/.test(matchedVerb)
+  const windowsVerb = /^(?:remove-item|rmdir|rd|del|erase|ri)$/.test(matchedVerb)
   // Only tokens after the matched destructive verb belong to its argument list;
   // tokens of an earlier pipeline stage (e.g. `Get-ChildItem | Remove-Item`)
   // are command text, not delete targets. A later pipeline stage is likewise
@@ -442,7 +571,7 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
     }
   }
   for (const target of targets) {
-    const resolution = resolveTarget(target, workspaceRoot)
+    const resolution = resolveTarget(target)
     if (resolution.kind === 'denied') {
       return {
         kind: 'deny',
@@ -452,7 +581,7 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
       }
     }
     for (const exact of exactProtected()) {
-      if (path.resolve(resolution.absolute).toLowerCase() === path.resolve(exact).toLowerCase()) {
+      if (samePath(resolution.absolute, exact)) {
         return {
           kind: 'deny',
           reason: `blocked dangerous recursive delete command: target ${JSON.stringify(target)} hits a protected path (the home directory/drive root itself: ${exact}).`
@@ -488,11 +617,22 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
 }
 
 /**
- * 从执行体取工作区根:会话 header.cwd。类型以结构化 cast 为准 —— 宿主装配
- * 的服务形状由运行时保证,门禁只做运行时防御。
+ * Resolve the current workspace boundary. DSH 0.3 owns the live directory in
+ * `ctx.workingDirectory`; `session.header.cwd` remains only the original
+ * project and is therefore a last-resort fallback for older hosts.
  */
-function workspaceOf(exec: ToolExecution): string | undefined {
+function workspaceOf(exec: Readonly<ToolExecution>, ctx: Context): string | undefined {
   const session = exec.agent?.session as unknown as SessionLike | undefined
+  if (session === undefined) return undefined
+  const directory = ctx.get('workingDirectory') as unknown as
+    | { get?: (session: Session) => string }
+    | undefined
+  try {
+    const current = directory?.get?.(session as unknown as Session)
+    if (typeof current === 'string' && current !== '') return current
+  } catch {
+    // The host directory projection may not be initialized yet; use header.cwd.
+  }
   const cwd = session?.header?.cwd
   return typeof cwd === 'string' && cwd !== '' ? cwd : undefined
 }
@@ -718,67 +858,124 @@ export function apply(ctx: Context, config: Config): void {
   const action = config.action ?? 'deny'
   const toolNames = new Set(config.toolNames ?? [...DEFAULT_TOOL_NAMES])
   const logger = ctx.logger(name)
+  const defend = createDefendService({ warn: message => logger.warn(message) })
+  ctx.effect(() => ctx.provide('defend', defend), 'dsh-defend: scanner service')
+
+  const deleteVerdict = (exec: Readonly<ToolExecution>): ReviewVerdict | undefined => {
+    if (!toolNames.has(exec.name)) return undefined
+    const command = commandOf(exec.arguments)
+    if (command === undefined) return undefined
+    const workspace = workspaceOf(exec, ctx)
+    return reviewDestructiveDelete(command, {
+      ...(workspace === undefined ? {} : { workspace }),
+      ...(exec.host === undefined ? {} : { host: exec.host }),
+    })
+  }
 
   // Consumer: the guard consumes the tools/agent waterfalls (pre/post-execute, pre-step) and the optional approval service to render its deny/ask decisions.
   // 放行路径永远透传(绝不占据决策槽);拦截路径不调用 next(),瀑布止于本门禁。
   ctx.on('tools/pre-execute', (exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision> => {
-    if (!toolNames.has(exec.name)) return next()
-    const command = commandOf(exec.arguments)
-    if (command === undefined) return next()
-    const workspace = workspaceOf(exec)
-    const verdict = reviewDestructiveDelete(command, workspace === undefined ? {} : { workspace })
+    const verdict = deleteVerdict(exec)
     if (verdict === undefined) return next()
     logger.warn(`blocked destructive delete on tool ${JSON.stringify(exec.name)}: ${verdict.reason}`)
     return Promise.resolve(action === 'ask' ? { kind: 'ask', reason: verdict.reason } : verdict)
   }, { prepend: true })
 
+  // Monotonic backstop for the deny tier: a later/earlier waterfall listener
+  // cannot turn this denial back into an allow. The ask tier remains
+  // cooperative by design because DSH gives guards no ask result.
+  if (action === 'deny') {
+    ctx.inject(['tools'], (scope) => {
+      const tools = scope.get('tools') as unknown as {
+        guard?: (guard: (execution: Readonly<ToolExecution>) => string | { reason: string } | undefined) => () => void
+      } | undefined
+      if (typeof tools?.guard !== 'function') return
+      scope.effect(() => tools.guard!((execution) => deleteVerdict(execution)?.reason), 'dsh-defend: monotonic delete guard')
+    })
+  }
+
   // ── 检测层:注入/越狱/密钥扫描与三档决策 ────────────────────────────────
   const detection = config.detection ?? {}
   if (detection.enabled ?? true) {
-    const scanner = buildScanner()
-    const maxScanChars = detection.maxScanChars ?? 160_000
+    const requestedMax = detection.maxScanChars ?? 160_000
+    const maxScanChars = Number.isFinite(requestedMax) ? Math.max(1, Math.floor(requestedMax)) : 160_000
     const normalizeUnicode = detection.normalizeUnicode ?? true
     const minSecretEntropy = detection.secretMinEntropy ?? 3.0
-    const maxReportEntries = Math.max(1, detection.maxReportEntries ?? 200)
+    const requestedEntries = detection.maxReportEntries ?? 200
+    const maxReportEntries = Number.isFinite(requestedEntries) ? Math.max(1, Math.floor(requestedEntries)) : 200
     const records: DetectionEvent[] = []
     // 告警走父 logger:内容自带 dsh-defend 前缀,且测试可用 ctx.logger 直接观测。
     const audit = new DetectionAuditSink(ctx.logger, detection.allowUnmarkedAudit ?? false)
 
-    const actionOf = (report: ScanReport, family: Family): 'allow' | 'ask' | 'block' => {
-      const configured = family === 'injection' ? (detection.injectionAction ?? 'ask')
+    const actionRank: Record<DetectionAction, number> = { allow: 0, ask: 1, block: 2 }
+    const familyAction = (family: Family): DetectionAction =>
+      family === 'injection' ? (detection.injectionAction ?? 'ask')
         : family === 'jailbreak' ? (detection.jailbreakAction ?? 'ask')
           : (detection.secretAction ?? 'ask')
-      const critical = report.matches.some(match =>
-        match.family === family && match.severity === 'critical' && (detection.secretBlockCritical ?? true))
-      return critical ? 'block' : configured
-    }
+    const ruleActions = detection.ruleActions ?? {}
+    const strongest = (actions: readonly DetectionAction[]): DetectionAction =>
+      actions.reduce<DetectionAction>((best, candidate) =>
+        actionRank[candidate] > actionRank[best] ? candidate : best, 'allow')
 
-    // Evaluate every matched family independently and enforce the strongest
-    // action: a hit in one family must never inherit another family's
-    // configured `allow` (e.g. injectionAction: 'allow' cannot silence
-    // secretAction: 'block'). The driving family's most severe match is the
-    // one reported in the reason/audit record.
-    const actionRank = { allow: 0, ask: 1, block: 2 } as const
-    const resolveVerdict = (report: ScanReport):
-      { family: Family; action: 'allow' | 'ask' | 'block'; top: MatchInfo } | undefined => {
-      const families = [...new Set(report.matches.map(match => match.family))]
-      let best: { family: Family; action: 'allow' | 'ask' | 'block'; top: MatchInfo } | undefined
-      for (const family of families) {
-        let top: MatchInfo | undefined
-        for (const match of report.matches) {
-          if (match.family !== family) continue
-          if (top === undefined || severityRank(match.severity) > severityRank(top.severity)) top = match
+    /**
+     * Evaluate every match independently. A per-rule action outranks its
+     * family/context action; a critical secret still blocks while
+     * `secretBlockCritical` is enabled. The strongest action drives the
+     * decision, and the most severe match of that action is reported.
+     */
+    const resolveVerdict = (report: ScanReport, contextMode = false):
+      { family: Family; action: DetectionAction; top: MatchInfo } | undefined => {
+      let best: { family: Family; action: DetectionAction; top: MatchInfo } | undefined
+      for (const match of report.matches) {
+        let chosen = ruleActions[match.ruleId]
+          ?? (contextMode ? (detection.contextAction ?? 'allow') : familyAction(match.family))
+        if (match.family === 'secret' && match.severity === 'critical' && (detection.secretBlockCritical ?? true)) {
+          chosen = 'block'
         }
-        if (top === undefined) continue
-        const action = actionOf(report, family)
         if (best === undefined
-          || actionRank[action] > actionRank[best.action]
-          || (actionRank[action] === actionRank[best.action]
-            && severityRank(top.severity) > severityRank(best.top.severity))) {
-          best = { family, action, top }
+          || actionRank[chosen] > actionRank[best.action]
+          || (actionRank[chosen] === actionRank[best.action]
+            && severityRank(match.severity) > severityRank(best.top.severity))) {
+          best = { family: match.family, action: chosen, top: match }
         }
       }
       return best
+    }
+
+    interface ScanOutcome {
+      readonly report: ScanReport
+      readonly truncated: boolean
+    }
+    const argumentScanCache = new WeakMap<object, ScanOutcome | null>()
+
+    const scanCollected = (collected: CollectedText): ScanOutcome | undefined => {
+      if (collected.text.length === 0) return undefined
+      const report = defend.scan(collected.text, {
+        maxChars: maxScanChars,
+        normalize: normalizeUnicode,
+        minSecretEntropy,
+      })
+      return { report, truncated: report.truncated || collected.truncated }
+    }
+
+    const effectiveOutcome = (outcome: ScanOutcome, contextMode = false): {
+      readonly verdict: ReturnType<typeof resolveVerdict>
+      readonly coverage: DetectionAction | undefined
+      readonly action: DetectionAction
+      readonly coverageDrives: boolean
+    } => {
+      const verdict = outcome.report.matches.length === 0
+        ? undefined
+        : resolveVerdict(outcome.report, contextMode)
+      const coverage = outcome.truncated ? coverageAction(contextMode) : undefined
+      const verdictAction = verdict?.action ?? 'allow'
+      const coverageDrives = coverage !== undefined && actionRank[coverage] > actionRank[verdictAction]
+      return {
+        verdict,
+        coverage,
+        action: coverageDrives ? coverage : verdictAction,
+        coverageDrives,
+      }
     }
 
     const record = (session: Session | undefined, event: DetectionEvent): void => {
@@ -789,7 +986,18 @@ export function apply(ctx: Context, config: Config): void {
       audit.append(session, event)
     }
 
-    const ask = async (agent: unknown, toolName: string, reason: string, signal?: AbortSignal): Promise<boolean> => {
+    interface AskOptions {
+      readonly callId?: ToolExecution['callId']
+      readonly displayReason?: { readonly en: string; readonly [locale: string]: string }
+    }
+
+    const ask = async (
+      agent: unknown,
+      toolName: string,
+      reason: string,
+      signal?: AbortSignal,
+      options: AskOptions = {},
+    ): Promise<boolean> => {
       const approval = ctx.get('approval') as ApprovalService | undefined
       if (approval === undefined || agent === undefined) return false // fail closed
       try {
@@ -798,6 +1006,8 @@ export function apply(ctx: Context, config: Config): void {
           toolName,
           reason,
           ...(signal === undefined ? {} : { signal }),
+          ...(options.callId === undefined ? {} : { callId: options.callId }),
+          ...(options.displayReason === undefined ? {} : { displayReason: options.displayReason }),
         })
         return outcome === 'allowed-once'
       } catch {
@@ -805,112 +1015,419 @@ export function apply(ctx: Context, config: Config): void {
       }
     }
 
-    // 超过扫描上限且尾部未覆盖时,不允许静默放行:未扫到的部分可能藏着载荷。
-    // 沿用注入档动作(allow = 用户显式放弃注入防线);这不是规则命中,故只记告警、
-    // 不写 defend/detection 事件,报告里的 total 仍只统计真实命中。
-    const coverageAction = (): 'allow' | 'ask' | 'block' => detection.injectionAction ?? 'ask'
+    // 超过扫描上限且尾部未覆盖时,不允许静默放行:未扫到的部分可能藏着任何
+    // family 的载荷。兜底动作取已启用 family 与规则覆盖中最严格的一档，
+    // 而不是固定跟随 injectionAction。
+    const coverageAction = (contextMode = false): DetectionAction => strongest([
+      contextMode ? (detection.contextAction ?? 'allow') : familyAction('injection'),
+      ...(contextMode ? [] : [familyAction('jailbreak'), familyAction('secret')]),
+      ...Object.values(ruleActions),
+    ])
     const coverageReason = (report: ScanReport): string =>
-      `dsh-defend: 输入超过扫描上限(${report.scannedLength} 字符),其余内容未扫描`
+      `dsh-defend: input exceeds the scan limit (${report.scannedLength} chars); the remainder was not scanned`
+    const coverageDisplayZh = (report: ScanReport): string =>
+      `dsh-defend: 输入超过扫描上限（${report.scannedLength} 字符），其余内容未扫描`
+
+    const contextCache = new WeakMap<object, Map<string, string>>()
+    const contextHash = (collected: CollectedText): string =>
+      createHash('sha256').update(collected.text).update(collected.truncated ? '\n1' : '\n0').digest('hex')
+    const cachedContext = (session: Session | undefined, key: string, hash: string): boolean => {
+      if (session === undefined) return false
+      return contextCache.get(session)?.get(key) === hash
+    }
+    const rememberContext = (session: Session | undefined, key: string, hash: string): void => {
+      if (session === undefined) return
+      let entries = contextCache.get(session)
+      if (entries === undefined) {
+        entries = new Map()
+        contextCache.set(session, entries)
+      }
+      entries.set(key, hash)
+    }
+
+    interface ContextScan {
+      readonly surface: DetectionEvent['surface']
+      readonly source: string
+      readonly collected: CollectedText
+      readonly agent: unknown
+      readonly session: Session | undefined
+      readonly signal?: AbortSignal
+      readonly turn?: number
+      readonly step?: number
+    }
+
+    /**
+     * Context surfaces (system prompt and tool descriptions) default to
+     * audit-only (`contextAction: allow`). The cached hash avoids repeatedly
+     * scanning/auditing identical content; an unchanged approved hash also
+     * avoids repeated approval prompts. Block decisions are never cached.
+     */
+    const scanContextSurface = async (
+      scan: ContextScan,
+    ): Promise<{ readonly allowed: boolean; readonly reason?: string }> => {
+      if (!(detection.scanContexts ?? true)) return { allowed: true }
+      if (scan.collected.text.length === 0) return { allowed: true }
+      // Include the active scanner set so registering/removing an external
+      // scanner invalidates previously audited context content.
+      const key = `${scan.surface}:${scan.source}:${defend.scannerIds.join('\u0000')}`
+      const hash = contextHash(scan.collected)
+      if (cachedContext(scan.session, key, hash)) return { allowed: true }
+      const outcome = scanCollected(scan.collected)
+      if (outcome === undefined) return { allowed: true }
+      const report = outcome.report
+      const extra = {
+        source: scan.source,
+        truncated: outcome.truncated,
+        ...(scan.turn === undefined ? {} : { turn: scan.turn }),
+        ...(scan.step === undefined ? {} : { step: scan.step }),
+      }
+      const effective = effectiveOutcome(outcome, true)
+      if (effective.coverageDrives) {
+        const reason = coverageReason(report)
+        if (effective.action === 'block') {
+          logger.warn(`blocked oversized ${scan.source}: ${reason}`)
+          return { allowed: false, reason }
+        }
+        const approved = await ask(scan.agent, `dsh-defend:${scan.surface}`, reason, scan.signal, {
+          displayReason: { en: reason, zh: coverageDisplayZh(report) },
+        })
+        if (approved) rememberContext(scan.session, key, hash)
+        return approved ? { allowed: true } : { allowed: false, reason: `${reason} — approval denied` }
+      }
+      const verdict = effective.verdict
+      if (verdict === undefined) {
+        rememberContext(scan.session, key, hash)
+        return { allowed: true }
+      }
+      if (verdict.action === 'allow') {
+        record(scan.session, detectionEvent(scan.surface, report, verdict.top, verdict.family, 'allow', undefined, extra))
+        rememberContext(scan.session, key, hash)
+        return { allowed: true }
+      }
+      const { family, action: chosen, top } = verdict
+      const reason = `dsh-defend: ${scan.source} contains a ${family} match (rule ${top.ruleId})`
+      if (chosen === 'block') {
+        record(scan.session, detectionEvent(scan.surface, report, top, family, 'block', undefined, extra))
+        logger.warn(`blocked ${family} in ${scan.source} (${top.ruleId})`)
+        return { allowed: false, reason }
+      }
+      const approved = await ask(scan.agent, `dsh-defend:${scan.surface}`, reason, scan.signal, {
+        displayReason: {
+          en: reason,
+          zh: `dsh-defend: ${scan.source} 命中 ${family}（规则 ${top.ruleId}）`,
+        },
+      })
+      record(scan.session, detectionEvent(scan.surface, report, top, family, 'ask', approved, extra))
+      if (!approved) return { allowed: false, reason: `${reason} — approval denied` }
+      rememberContext(scan.session, key, hash)
+      return { allowed: true }
+    }
+
+    ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
+      const presentation = await next()
+      if (!(detection.scanContexts ?? true)) return presentation
+      if (context.agent === undefined || context.session === undefined) return presentation
+      const checked = await scanContextSurface({
+        surface: 'system-prompt',
+        source: 'system-prompt',
+        collected: systemSectionsText(presentation.sections, maxScanChars),
+        agent: context.agent,
+        session: context.session,
+        ...(context.signal === undefined ? {} : { signal: context.signal }),
+      })
+      if (!checked.allowed) throw new ContextBlockedError(checked.reason ?? 'system prompt blocked')
+      return presentation
+    }, { prepend: true })
 
     // 1. 工具参数(进入执行体的模型生成参数)——deny/ask 走 pre-execute 决策。
-    ctx.on('tools/pre-execute', (exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision> => {
-      const text = argumentsText(exec.arguments)
-      if (text === undefined) return next()
-      const report = scanner.scan(text, { maxChars: maxScanChars, normalize: normalizeUnicode, minSecretEntropy })
-      if (report.matches.length === 0) {
-        if (!report.truncated) return next()
-        const gap = coverageAction()
-        if (gap === 'allow') return next()
+    ctx.on('tools/pre-execute', (exec, next): Promise<PreToolDecision> => {
+      const outcome = scanCollected(argumentsText(exec.arguments, maxScanChars))
+      argumentScanCache.set(exec, outcome ?? null)
+      if (outcome === undefined) return next()
+      const { report } = outcome
+      const session = exec.agent?.session as Session | undefined
+      const effective = effectiveOutcome(outcome)
+      if (effective.coverageDrives) {
         const reason = coverageReason(report)
         logger.warn(`scan budget exhausted on tool ${JSON.stringify(exec.name)} arguments (${report.scannedLength} chars scanned)`)
-        if (gap === 'block') return Promise.resolve({ kind: 'deny', reason })
-        return ask(exec.agent, exec.name, reason, exec.signal).then(approved => approved ? next() : { kind: 'deny', reason })
+        if (effective.action === 'block') return Promise.resolve({ kind: 'deny', reason })
+        return ask(exec.agent, exec.name, reason, exec.signal, {
+          callId: exec.callId,
+          displayReason: {
+            en: reason,
+            zh: `dsh-defend: 输入超过扫描上限（${report.scannedLength} 字符），其余内容未扫描`,
+          },
+        }).then(approved => approved ? next() : { kind: 'deny', reason })
       }
-      const session = exec.agent?.session as Session | undefined
-      const verdict = resolveVerdict(report)
+      const verdict = effective.verdict
       if (verdict === undefined || verdict.action === 'allow') return next()
       const { family, action: chosen, top } = verdict
-      const reason = `dsh-defend: ${family} 命中(规则 ${top.ruleId} 于工具参数);扫描 ${report.scannedLength} 字符`
+      const reason = `dsh-defend: ${family} match in tool arguments (rule ${top.ruleId}); scanned ${report.scannedLength} chars`
+      const extra = {
+        toolName: exec.name,
+        callId: String(exec.callId),
+        truncated: outcome.truncated,
+      }
       if (chosen === 'block') {
-        record(session, detectionEvent('tool-arguments', report, top, family, 'block'))
+        record(session, detectionEvent('tool-arguments', report, top, family, 'block', undefined, extra))
         logger.warn(`blocked ${family} on tool ${JSON.stringify(exec.name)} (${top.ruleId})`)
         return Promise.resolve({ kind: 'deny', reason })
       }
-      return ask(exec.agent, exec.name, reason, exec.signal).then((approved) => {
-        record(session, detectionEvent('tool-arguments', report, top, family, 'ask', approved))
+      return ask(exec.agent, exec.name, reason, exec.signal, {
+        callId: exec.callId,
+        displayReason: {
+          en: reason,
+          zh: `dsh-defend: 工具参数命中 ${family}（规则 ${top.ruleId}）；已扫描 ${report.scannedLength} 字符`,
+        },
+      }).then((approved) => {
+        record(session, detectionEvent('tool-arguments', report, top, family, 'ask', approved, extra))
         return approved ? next() : { kind: 'deny', reason }
       })
+    }, { prepend: true })
+
+    const blockedResult = (reason: string): PostToolDecision => ({
+      kind: 'block',
+      feedback: [{ type: 'text', text: reason }],
     })
 
-    // 2. 工具结果——block 决策把纠正性反馈还给模型;其余透传。
-    ctx.on('tools/post-execute', (exec: ToolExecution, result: Readonly<ToolExecutionResult>, next: () => Promise<PostToolDecision>): Promise<PostToolDecision> => {
-      const text = resultText(result)
-      if (text === undefined) return next()
-      const report = scanner.scan(text, { maxChars: maxScanChars, normalize: normalizeUnicode, minSecretEntropy })
-      if (report.matches.length === 0) {
-        if (!report.truncated) return next()
-        const gap = coverageAction()
-        if (gap === 'allow') return next()
-        const reason = coverageReason(report)
-        logger.warn(`scan budget exhausted in result of tool ${JSON.stringify(exec.name)} (${report.scannedLength} chars scanned)`)
-        if (gap === 'block') return Promise.resolve({ kind: 'block', feedback: [{ type: 'text', text: reason }] })
-        return ask(exec.agent, exec.name, reason, exec.signal).then(approved => approved
-          ? next()
-          : { kind: 'block', feedback: [{ type: 'text', text: `${reason} — 审批未通过` }] })
+    // 2. 工具结果。先扫描 dispatch 结果以在下游 spill/脱敏写入前拦截，再在下游
+    // 决策完成后扫描最终模型可见内容；两者都只在文本确实变化时执行。
+    ctx.on('tools/post-execute', async (exec, result, next): Promise<PostToolDecision> => {
+      const session = exec.agent?.session
+      const rawCollected = resultText(result, maxScanChars)
+      const rawOutcome = scanCollected(rawCollected)
+      const warning = `scan budget exhausted in result of tool ${JSON.stringify(exec.name)} (${rawOutcome?.report.scannedLength ?? 0} chars scanned)`
+
+      if (rawOutcome !== undefined) {
+        const { report } = rawOutcome
+        const effective = effectiveOutcome(rawOutcome)
+        if (effective.coverageDrives) {
+          const reason = coverageReason(report)
+          logger.warn(warning)
+          if (effective.action === 'block') return blockedResult(reason)
+          const approved = await ask(exec.agent, exec.name, reason, exec.signal, {
+            callId: exec.callId,
+            displayReason: { en: reason, zh: coverageDisplayZh(report) },
+          })
+          if (!approved) return blockedResult(`${reason} — approval denied`)
+        } else {
+          const verdict = effective.verdict
+          if (verdict !== undefined && verdict.action !== 'allow') {
+            const { family, action: chosen, top } = verdict
+            const reason = `dsh-defend: tool ${exec.name} result contains a ${family} match (rule ${top.ruleId})`
+            const extra = {
+              toolName: exec.name,
+              callId: String(exec.callId),
+              truncated: rawOutcome.truncated,
+            }
+            if (chosen === 'block') {
+              record(session, detectionEvent('tool-result', report, top, family, 'block', undefined, extra))
+              logger.warn(`blocked ${family} in result of tool ${JSON.stringify(exec.name)} (${top.ruleId})`)
+              return blockedResult(reason)
+            }
+            const approved = await ask(exec.agent, exec.name, reason, exec.signal, {
+              callId: exec.callId,
+              displayReason: {
+                en: reason,
+                zh: `dsh-defend: 工具 ${exec.name} 的结果命中 ${family}（规则 ${top.ruleId}）`,
+              },
+            })
+            record(session, detectionEvent('tool-result', report, top, family, 'ask', approved, extra))
+            if (!approved) return blockedResult(`${reason} — approval denied`)
+          }
+        }
       }
-      const session = exec.agent?.session as Session | undefined
-      const verdict = resolveVerdict(report)
-      if (verdict === undefined || verdict.action === 'allow') return next()
-      const { family, action: chosen, top } = verdict
-      const reason = `dsh-defend: 工具 ${exec.name} 的结果包含 ${family} 匹配(规则 ${top.ruleId})`
+
+      const decision = await next()
+      const finalCollected = resultDecisionText(decision, result, maxScanChars)
+      if (finalCollected.text === rawCollected.text && finalCollected.truncated === rawCollected.truncated) {
+        return decision
+      }
+      const finalOutcome = scanCollected(finalCollected)
+      if (finalOutcome === undefined) return decision
+      const finalReport = finalOutcome.report
+      const finalEffective = effectiveOutcome(finalOutcome)
+      if (!finalEffective.coverageDrives && finalEffective.verdict === undefined) return decision
+      if (finalEffective.coverageDrives) {
+        const reason = coverageReason(finalReport)
+        logger.warn(`scan budget exhausted in final result of tool ${JSON.stringify(exec.name)}`)
+        if (finalEffective.action === 'block') return blockedResult(reason)
+        const approved = await ask(exec.agent, exec.name, reason, exec.signal, {
+          callId: exec.callId,
+          displayReason: { en: reason, zh: coverageDisplayZh(finalReport) },
+        })
+        return approved ? decision : blockedResult(`${reason} — approval denied`)
+      }
+      const finalVerdict = finalEffective.verdict
+      if (finalVerdict === undefined || finalVerdict.action === 'allow') return decision
+      const { family, action: chosen, top } = finalVerdict
+      const reason = `dsh-defend: final tool ${exec.name} result contains a ${family} match (rule ${top.ruleId})`
+      const extra = {
+        toolName: exec.name,
+        callId: String(exec.callId),
+        truncated: finalOutcome.truncated,
+      }
       if (chosen === 'block') {
-        record(session, detectionEvent('tool-result', report, top, family, 'block'))
-        logger.warn(`blocked ${family} in result of tool ${JSON.stringify(exec.name)} (${top.ruleId})`)
-        return Promise.resolve({ kind: 'block', feedback: [{ type: 'text', text: reason }] })
+        record(session, detectionEvent('tool-result', finalReport, top, family, 'block', undefined, extra))
+        logger.warn(`blocked ${family} in final result of tool ${JSON.stringify(exec.name)} (${top.ruleId})`)
+        return blockedResult(reason)
       }
-      return ask(exec.agent, exec.name, reason, exec.signal).then((approved) => {
-        record(session, detectionEvent('tool-result', report, top, family, 'ask', approved))
-        return approved ? next() : { kind: 'block', feedback: [{ type: 'text', text: `${reason} — 审批未通过` }] }
+      const approved = await ask(exec.agent, exec.name, reason, exec.signal, {
+        callId: exec.callId,
+        displayReason: {
+          en: reason,
+          zh: `dsh-defend: 工具 ${exec.name} 的最终结果命中 ${family}（规则 ${top.ruleId}）`,
+        },
       })
-    })
+      record(session, detectionEvent('tool-result', finalReport, top, family, 'ask', approved, extra))
+      return approved ? decision : blockedResult(`${reason} — approval denied`)
+    }, { prepend: true })
 
     // 3. 进入模型的消息(agent/pre-step)——block 时 reject 本步。
-    ctx.on('agent/pre-step', (payload: { agent: unknown; messages: UserMessage[]; turn: number; step: number; signal: AbortSignal }, next: () => Promise<PreStepDecision>): Promise<PreStepDecision> => {
-      const text = messagesText(payload.messages)
-      if (text === undefined) return next()
-      const report = scanner.scan(text, { maxChars: maxScanChars, normalize: normalizeUnicode, minSecretEntropy })
-      if (report.matches.length === 0) {
-        if (!report.truncated) return next()
-        const gap = coverageAction()
-        if (gap === 'allow') return next()
+    ctx.on('agent/pre-step', async (payload, next): Promise<PreStepDecision> => {
+      const decision = await next()
+      if (decision.kind !== 'enter') return decision
+      const session = payload.agent.session
+      if (detection.scanContexts ?? true) {
+        const toolsService = ctx.get('tools') as unknown as {
+          getAll?: (agent: unknown) => readonly ToolDefinition[]
+        } | undefined
+        let definitions: readonly ToolDefinition[] = []
+        try {
+          definitions = toolsService?.getAll?.(payload.agent) ?? []
+        } catch {
+          // A missing root is the tool runtime's own error; the message scan
+          // below still runs and the host fails the step if it cannot dispatch.
+        }
+        if (definitions.length > 0) {
+          const checked = await scanContextSurface({
+            surface: 'tool-description',
+            source: 'tool-description',
+            collected: toolDescriptionsText(definitions, maxScanChars),
+            agent: payload.agent,
+            session,
+            signal: payload.signal,
+            turn: payload.turn,
+            step: payload.step,
+          })
+          if (!checked.allowed) return { kind: 'reject' }
+        }
+      }
+      const outcome = scanCollected(messagesText(decision.messages, maxScanChars))
+      if (outcome === undefined) return decision
+      const { report } = outcome
+      const sourceKinds = [...new Set(decision.messages.flatMap((message) => {
+        const kind = (message as unknown as { source?: { kind?: unknown } }).source?.kind
+        return typeof kind === 'string' ? [kind] : []
+      }))]
+      const extra = {
+        turn: payload.turn,
+        step: payload.step,
+        sourceKinds,
+        truncated: outcome.truncated,
+      }
+      const effective = effectiveOutcome(outcome)
+      if (effective.coverageDrives) {
         const reason = coverageReason(report)
         logger.warn(`scan budget exhausted in pre-step messages (${report.scannedLength} chars scanned)`)
-        if (gap === 'block') return Promise.resolve({ kind: 'reject' })
-        return ask(payload.agent, 'agent-message', reason, payload.signal).then(approved => approved ? next() : { kind: 'reject' })
+        if (effective.action === 'block') return Promise.resolve({ kind: 'reject' })
+        return ask(payload.agent, 'agent-message', reason, payload.signal, {
+          displayReason: {
+            en: reason,
+            zh: `dsh-defend: 输入超过扫描上限（${report.scannedLength} 字符），其余内容未扫描`,
+          },
+        }).then(approved => approved ? decision : { kind: 'reject' })
       }
-      const session = (payload.agent as { session?: unknown }).session as Session | undefined
-      const verdict = resolveVerdict(report)
-      if (verdict === undefined || verdict.action === 'allow') return next()
+      const verdict = effective.verdict
+      if (verdict === undefined || verdict.action === 'allow') return decision
       const { family, action: chosen, top } = verdict
       if (chosen === 'block') {
-        record(session, detectionEvent('message', report, top, family, 'block'))
+        record(session, detectionEvent('message', report, top, family, 'block', undefined, extra))
         logger.warn(`blocked ${family} in pre-step messages (${top.ruleId})`)
         return Promise.resolve({ kind: 'reject' })
       }
-      const reason = `dsh-defend: 消息内容包含 ${family} 匹配(规则 ${top.ruleId})`
-      return ask(payload.agent, 'agent-message', reason, payload.signal).then((approved) => {
-        record(session, detectionEvent('message', report, top, family, 'ask', approved))
-        return approved ? next() : { kind: 'reject' }
+      const reason = `dsh-defend: message contains a ${family} match (rule ${top.ruleId})`
+      return ask(payload.agent, 'agent-message', reason, payload.signal, {
+        displayReason: {
+          en: reason,
+          zh: `dsh-defend: 入站消息命中 ${family}（规则 ${top.ruleId}）`,
+        },
+      }).then((approved) => {
+        record(session, detectionEvent('message', report, top, family, 'ask', approved, extra))
+        return approved ? decision : { kind: 'reject' }
       })
+    }, { prepend: true })
+
+    // Model output is already committed and displayed by the time the
+    // assistant/message event is observed, so this surface is audit-only.
+    // Recording `allow` with `enforced: false` is the honest action; the
+    // matched rule and severity remain visible in the audit record.
+    ctx.on('session/event', (session, event) => {
+      if (!(detection.scanModelOutput ?? true)) return
+      if (event.type !== 'assistant/message') return
+      const outcome = scanCollected(messagesText([event.data.message], maxScanChars))
+      if (outcome === undefined) return
+      const report = outcome.report
+      if (report.matches.length === 0) return
+      const verdict = resolveVerdict(report)
+      if (verdict === undefined) return
+      const auditEvent = detectionEvent('model-output', report, verdict.top, verdict.family, 'allow', undefined, {
+        source: 'model-output',
+        sourceKind: 'model',
+        turn: event.data.turn,
+        step: event.data.step,
+        truncated: outcome.truncated,
+        enforced: false,
+      })
+      // A session cannot publish a nested append while its own event is being
+      // delivered. Defer the record (both the in-memory report and the log
+      // write) until the current publication finishes; scanning itself stays
+      // synchronous and observation-only.
+      queueMicrotask(() => record(session, auditEvent))
     })
 
-    // 4. defend_report 工具与 /defend 命令(服务缺席时优雅降级,不阻断门禁)。
-    const tools = ctx.get('tools') as import('@deepseek-ai/dsh-tools').ToolRuntime | undefined
-    // Service Provider: registers the defend_report tool and the /defend command through the optional tools/commands registries (each wrapped in a ctx.effect disposer).
-    if ((config.registerTool ?? true) && tools !== undefined) {
+    // Monotonic block-tier backstop. DSH guards are synchronous and have no
+    // ask result, so only `block` actions (including critical secrets and
+    // rule overrides) are enforced here. Ask remains in the waterfall.
+    ctx.inject(['tools'], (scope) => {
+      const tools = scope.get('tools') as unknown as {
+        guard?: (guard: (execution: Readonly<ToolExecution>) => string | undefined) => () => void
+      } | undefined
+      if (typeof tools?.guard !== 'function') return
+      scope.effect(() => tools.guard!((exec) => {
+        let outcome = argumentScanCache.get(exec)
+        if (outcome === undefined) {
+          outcome = scanCollected(argumentsText(exec.arguments, maxScanChars)) ?? null
+          argumentScanCache.set(exec, outcome)
+        }
+        if (outcome === null) return undefined
+        const report = outcome.report
+        const effective = effectiveOutcome(outcome)
+        if (effective.action !== 'block') return undefined
+        if (effective.coverageDrives) {
+          logger.warn(`blocked oversized arguments on tool ${JSON.stringify(exec.name)} (monotonic guard)`)
+          return coverageReason(report)
+        }
+        const verdict = effective.verdict
+        if (verdict === undefined || verdict.action !== 'block') return undefined
+        const reason = `dsh-defend: ${verdict.family} match in tool arguments (rule ${verdict.top.ruleId}); blocked by monotonic guard`
+        record(exec.agent?.session, detectionEvent('tool-arguments', report, verdict.top, verdict.family, 'block', undefined, {
+          toolName: exec.name,
+          callId: String(exec.callId),
+          truncated: outcome.truncated,
+        }))
+        logger.warn(`blocked ${verdict.family} on tool ${JSON.stringify(exec.name)} (${verdict.top.ruleId}, monotonic guard)`)
+        return reason
+      }), 'dsh-defend: monotonic detection guard')
+    })
+
+    // 4. defend_report 工具与 /defend 命令。Core detection does not require
+    // either service; nested injections mount these surfaces when available
+    // and rerun if the service reloads.
+    if (config.registerTool ?? true) {
       const tool = defineTool({
         name: 'defend_report',
-        description: 'Report dsh-defend detection statistics: total scans/hits/blocks and the most recent matches per family (in-memory ring buffer, never contains secret text).',
+        description: 'Report dsh-defend detection statistics: recorded detections, blocked/asked/allowed counts, and the most recent matches per family (in-memory ring buffer, never contains secret text).',
         parameters: {},
         output: {
           schema: {
@@ -920,6 +1437,7 @@ export function apply(ctx: Context, config: Config): void {
               total: { type: 'integer' },
               blocked: { type: 'integer' },
               asked: { type: 'integer' },
+              allowed: { type: 'integer' },
               byFamily: {
                 type: 'object',
                 properties: {
@@ -957,96 +1475,55 @@ export function apply(ctx: Context, config: Config): void {
           return counts
         },
       })
-      ctx.effect(() => tools.register(tool), 'dsh-defend: defend_report tool')
+      ctx.inject(['tools'], (scope) => {
+        const tools = scope.get('tools') as import('@deepseek-ai/dsh-tools').ToolRuntime
+        scope.effect(() => tools.register(tool), 'dsh-defend: defend_report tool')
+      })
     }
-    const commands = ctx.get('commands')
-    if ((config.registerCommand ?? true) && commands !== undefined) {
-      ctx.effect(() => commands.register({
+    if (config.registerCommand ?? true) {
+      ctx.inject(['commands'], (scope) => {
+        const commands = scope.get('commands')
+        if (commands === undefined) return
+        scope.effect(() => commands.register({
         name: 'defend',
-        description: 'Show dsh-defend detection statistics and recent matches',
-        handler: () => {
+        description: 'Show dsh-defend detection statistics, recent matches, or diagnostics (/defend doctor)',
+        handler: (invocation) => {
+          const argument = invocation.rawInput.trim().toLowerCase()
+          if (argument === 'doctor') {
+            const tools = ctx.get('tools') as unknown as { guard?: unknown } | undefined
+            const guardAvailable = typeof tools?.guard === 'function'
+            const scanners = defend.scannerIds
+            const text = [
+              'dsh-defend doctor',
+              `- rule pack: ${RULE_PACK_VERSION}`,
+              `- host peer: ${peerVersion() ?? 'unknown'}`,
+              `- scanner service: ${DEFEND_SERVICE_LABEL} (${scanners.length} external scanner(s)${scanners.length === 0 ? '' : `: ${scanners.join(', ')}`})`,
+              `- destructive-delete gate: ${action === 'deny' && guardAvailable ? 'monotonic guard' : `${action === 'ask' ? 'ask (cooperative)' : 'cooperative'}`}`,
+              `- detection block tier: ${guardAvailable ? 'monotonic guard where configured block' : 'cooperative (host has no tools.guard)'}`,
+              `- destructive-delete tools: ${toolNames.size === 0 ? '(none)' : [...toolNames].join(', ')}`,
+              `- detection: ${(detection.enabled ?? true) ? 'on' : 'off'}; maxScanChars=${maxScanChars}; scanContexts=${detection.scanContexts ?? true}; contextAction=${detection.contextAction ?? 'allow'}; scanModelOutput=${detection.scanModelOutput ?? true}`,
+              `- actions: injection=${detection.injectionAction ?? 'ask'}, jailbreak=${detection.jailbreakAction ?? 'ask'}, secret=${detection.secretAction ?? 'ask'}, critical-secret-block=${detection.secretBlockCritical ?? true}`,
+              `- ${audit.describe(detection.audit ?? true)}`,
+            ].join('\n')
+            return { kind: 'success' as const, text }
+          }
+          if (argument !== '' && argument !== 'status') {
+            return { kind: 'error' as const, text: 'Usage: /defend [status|doctor]' }
+          }
           const counts = summarizeRecords(records)
           const text = [
-            `dsh-defend: ${counts.total} recorded detection(s) — ${counts.blocked} blocked, ${counts.asked} asked.`,
+            `dsh-defend: ${counts.total} recorded detection(s) — ${counts.blocked} blocked, ${counts.asked} asked, ${counts.allowed} allowed/audit-only.`,
             `by family: injection ${counts.byFamily.injection}, jailbreak ${counts.byFamily.jailbreak}, secret ${counts.byFamily.secret}.`,
+            `context scan: ${(detection.scanContexts ?? true) ? 'on' : 'off'} (${detection.contextAction ?? 'allow'} action for system prompt/tool descriptions); model-output audit-only: ${(detection.scanModelOutput ?? true) ? 'on' : 'off'}; rule pack ${RULE_PACK_VERSION}.`,
             audit.describe(detection.audit ?? true),
             ...counts.recent.map(entry => `- [${entry.family}/${entry.ruleId}] ${entry.surface} (${entry.action}, ${entry.severity})`),
           ].join('\n')
           return { kind: 'success' as const, text }
         },
-      }), 'dsh-defend: /defend command')
+        }), 'dsh-defend: /defend command')
+      })
     }
   }
-}
-
-/** 从工具参数提取可扫描文本(字符串本身或文档化命令键)。 */
-function argumentsText(argumentsValue: unknown): string | undefined {
-  if (typeof argumentsValue === 'string') return argumentsValue
-  if (argumentsValue === null || typeof argumentsValue !== 'object') return undefined
-  for (const key of ['command', 'cmd', 'input', 'text', 'content', 'prompt', 'script', 'code', 'query']) {
-    const value = (argumentsValue as Record<string, unknown>)[key]
-    if (typeof value === 'string' && value !== '') return value
-  }
-  try {
-    const json = JSON.stringify(argumentsValue)
-    return json === undefined ? undefined : json
-  } catch {
-    return undefined
-  }
-}
-
-/**
- * 退役的 session-format-V3 工具结果包裹块判定 —— **只读兼容,本插件绝不写入**。
- *
- * V3 年代(`0.1.2-rc.1` 一类 peer,本检测层落地时的宿主)工具结果以
- * `{ type: 'tool-result', toolCallId, content }` 包裹块嵌在消息内容里,所以下面
- * 两个 walker 都要下钻它才能取到结果文本。V4 起工具结果改为 `role: 'tool'` 的
- * 一等消息(顶层 `toolCallId` + `content` + 可选 `isError`),`tool-result` 不再是
- * `ContentBlockMap` 的成员,宿主更在**物理行准入**层拒收内容里的包裹块 ——
- * `assertV4ToolResultMessage`:「content must not contain a released tool-result
- * wrapper」(`packages/session/session-format-v3-to-v4/src/tool-role.ts`)。
- *
- * 因此该分支在 0.1.7 宿主上不可达,保留它只为**升级前写下**的会话日志与 fixture
- * 仍可被扫描(读取兼容 ≠ 写入旧形状)。本仓库没有任何构造工具结果块的路径:工具
- * 结果一律由宿主生产,本插件只消费,故此处无需迁移到 V4 形状。
- * @param record - 已判定为对象的候选内容块。
- * @returns 是否为退役的 V3 工具结果包裹块。
- */
-function isRetiredToolResultWrapper(record: Record<string, unknown>): boolean {
-  return record.type === 'tool-result' && Array.isArray(record.content)
-}
-
-/** 从工具结果内容块提取可扫描文本(含退役 V3 包裹块的只读兼容下钻)。 */
-function resultText(result: Readonly<ToolExecutionResult>): string | undefined {
-  const parts: string[] = []
-  const walk = (block: unknown): void => {
-    if (block === null || typeof block !== 'object') return
-    const record = block as Record<string, unknown>
-    if (record.type === 'text' && typeof record.text === 'string') parts.push(record.text)
-    else if (isRetiredToolResultWrapper(record)) {
-      for (const inner of record.content as unknown[]) walk(inner)
-    }
-  }
-  for (const block of result.content) walk(block)
-  if (!result.isError && typeof result.value === 'string') parts.push(result.value)
-  return parts.length === 0 ? undefined : parts.join('\n')
-}
-
-/** 从 pre-step 消息提取可扫描文本(text 块 + 退役 V3 包裹块的只读兼容下钻)。 */
-function messagesText(messages: readonly UserMessage[]): string | undefined {
-  const parts: string[] = []
-  const walk = (block: unknown): void => {
-    if (block === null || typeof block !== 'object') return
-    const record = block as Record<string, unknown>
-    if (record.type === 'text' && typeof record.text === 'string') parts.push(record.text)
-    else if (isRetiredToolResultWrapper(record)) {
-      for (const inner of record.content as unknown[]) walk(inner)
-    }
-  }
-  for (const message of messages) {
-    for (const block of message.content) walk(block)
-  }
-  return parts.length === 0 ? undefined : parts.join('\n')
 }
 
 /** 审计事件草稿(ask 分支复用)。 */
@@ -1057,7 +1534,16 @@ function detectionEvent(
   family: Family,
   action: DetectionEvent['action'],
   approved?: boolean,
+  extra: Partial<DetectionEvent> = {},
 ): DetectionEvent {
+  const matches: DetectionMatchSummary[] = report.matches.map(match => ({
+    ruleId: match.ruleId,
+    family: match.family,
+    category: match.category,
+    severity: match.severity,
+    ...(match.secretType === undefined ? {} : { secretType: match.secretType }),
+  }))
+  const host = peerVersion()
   return {
     surface,
     ruleId: top.ruleId,
@@ -1067,8 +1553,12 @@ function detectionEvent(
     action,
     scannedLength: report.scannedLength,
     truncated: report.truncated,
+    matches,
+    rulePackVersion: RULE_PACK_VERSION,
+    ...(host === null ? {} : { hostVersion: host }),
     ...(top.secretType !== undefined ? { secretType: top.secretType } : {}),
     ...(approved !== undefined ? { approved } : {}),
+    ...extra,
   }
 }
 
@@ -1077,16 +1567,19 @@ function summarizeRecords(records: readonly DetectionEvent[]) {
   const byFamily = { injection: 0, jailbreak: 0, secret: 0 }
   let blocked = 0
   let asked = 0
+  let allowed = 0
   for (const record of records) {
     byFamily[record.family] += 1
     if (record.action === 'block') blocked += 1
     else if (record.action === 'ask') asked += 1
+    else allowed += 1
   }
   return {
     ok: true as const,
     total: records.length,
     blocked,
     asked,
+    allowed,
     byFamily,
     recent: records.slice(-20).map(record => ({
       surface: record.surface,

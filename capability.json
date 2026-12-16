@@ -10,9 +10,9 @@
     "block/ask"
   ],
   "rules": {
-    "total": 62,
+    "total": 72,
     "ported": 51,
-    "extended": 11,
+    "extended": 21,
     "local_predicates": 1
   },
   "benchmark": {
@@ -21,13 +21,15 @@
     "mutation_hits": 10,
     "mutation_false_positives": 0,
     "dataset_samples": 105,
-    "dataset_recall": 0.96,
-    "dataset_precision": 0.986,
-    "measured_at": "2026-11-09"
+    "dataset_recall": 1,
+    "dataset_precision": 1,
+    "measured_at": "2026-12-16"
   },
   "limits": [
     "105-sample dataset is in-distribution; the mutation set is small",
     "not a general semantic classifier; no guarantee on unseen languages/encodings",
-    "secrets are type-only; snippets redact credential text"
+    "secrets are type-only; snippets redact credential text",
+    "system-prompt/tool-description context and committed model output are audit-only by default",
+    "images, OCR, audio, and binary payloads are not scanned"
   ]
 }

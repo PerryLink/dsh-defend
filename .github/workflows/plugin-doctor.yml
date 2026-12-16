@@ -9,7 +9,7 @@
 # tree and fails the job if any gated check fails. It deliberately does NOT
 # install dependencies or build — see the note below.
 #
-# Criteria and their author: https://github.com/PerryLink/dsh-plugin-doctor/blob/main/SPEC.md
+# Criteria and their author: https://github.com/PerryLink/dsh-clinic/blob/main/SPEC.md
 name: plugin-doctor
 
 on:
@@ -23,11 +23,11 @@ permissions:
 
 jobs:
   doctor:
-    name: dsh-plugin-doctor (static R/K)
+    name: dsh-clinic (static R/K)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # Do NOT add install / build steps to THIS workflow:
@@ -42,7 +42,7 @@ jobs:
       #     the bare npm name `dsh-plugin-doctor` belongs to a DIFFERENT project
       #     (Xrainsmile/DSH-Plugin-Doctor), so `npx dsh-plugin-doctor` executes
       #     someone else's package and none of these checks run.
-      #     Always: @perrylink/dsh-plugin-doctor@<exact version>
+      #     Always: dsh-clinic@<exact version>
       #
       # ⚠️  `cd /tmp` is REQUIRED, not tidiness. `npm exec` resolves the command
       #     name against the current package.json first, so running this inside a
@@ -59,7 +59,7 @@ jobs:
         run: |
           set +e
           cd /tmp
-          out="$(npx --yes @perrylink/dsh-plugin-doctor@0.4.4 --repo "$GITHUB_WORKSPACE" --no-smoke --only "R,K" --json /tmp/doctor.json 2>&1)"
+          out="$(npx --yes dsh-clinic@0.8.0 --repo "$GITHUB_WORKSPACE" --no-smoke --only "R,K" --json /tmp/doctor.json 2>&1)"
           set -e
           printf '%s\n' "$out"
           echo "$out" | grep -q 'R0 ' || { echo "::error::doctor ran no R checks"; exit 1; }

@@ -60,6 +60,45 @@ describe('apply — tools/pre-execute gate wiring', () => {
     expect(decision.kind).toBe('allow')
   })
 
+  it('protects the default Windows pwsh tool without extra configuration', async () => {
+    const root = new Context()
+    await root.plugin({ apply, Config }, {})
+    const decision = await gate(root, 'Remove-Item $home -Recurse -Force', 'pwsh')
+    expect(decision.kind).toBe('deny')
+  })
+
+  it('uses the live workingDirectory service instead of the session header cwd', async () => {
+    const current = path.join(os.tmpdir(), 'dsh-defend-current-workspace')
+    const original = path.join(os.tmpdir(), 'dsh-defend-original-project')
+    const root = new Context()
+    root.provide('workingDirectory', {
+      get: () => current,
+      host: () => undefined,
+    })
+    await root.plugin({ apply, Config }, {})
+    const exec = {
+      name: 'bash',
+      arguments: { command: `rm -rf ${path.join(current, 'build')}` },
+      agent: { session: { header: { cwd: original } } },
+    } as unknown as ToolExecution
+    const decision = await root.waterfall('tools/pre-execute', exec, () => Promise.resolve({ kind: 'allow' } satisfies PreToolDecision))
+    expect(decision.kind).toBe('allow')
+  })
+
+  it('fails closed for recursive deletes targeting a non-local execution host', async () => {
+    const root = new Context()
+    await root.plugin({ apply, Config }, {})
+    const exec = {
+      name: 'bash',
+      arguments: { command: `rm -rf ${path.join(WORKSPACE, 'build')}` },
+      agent: { session: { header: { cwd: WORKSPACE } } },
+      host: { id: 'ssh-1', cwd: '/srv/app' },
+    } as unknown as ToolExecution
+    const decision = await root.waterfall('tools/pre-execute', exec, () => Promise.resolve({ kind: 'allow' } satisfies PreToolDecision))
+    expect(decision.kind).toBe('deny')
+    if (decision.kind === 'deny') expect(decision.reason).toContain('non-local execution target')
+  })
+
   it('honors enabled: false by registering nothing', async () => {
     const root = new Context()
     await root.plugin({ apply, Config }, { enabled: false })

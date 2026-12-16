@@ -1,5 +1,51 @@
 # Changelog
 
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.5.0] - 2026-12-16
+
+### Added
+
+- **DeepSeek Harness 0.3.0-rc.3 / Cordis 4.2.1 support.** The `./detect` subpath exports the pure scanner (rules, normalization, rule-pack version). `ctx.defend` provides `scan(text)`, synchronous `registerScanner({ id, scan })`, `rulePackVersion`, and `scannerIds`. `/defend doctor` reports the rule pack, host peer, guard, audit, and context settings.
+- **New coverage.** `contextAction` (default `allow`, audit-only), `scanContexts`, `scanModelOutput`, and per-rule `ruleActions`. Scans system-prompt sections, current tool descriptions/parameter schemas, every string leaf of tool arguments, structured/PTC result values, additional contexts and attachment names, final downstream post-execute decisions, and committed assistant output (audit-only, `enforced: false`).
+- **Monotonic block backstops.** `tools.guard` re-checks configured pre-execute detection blocks and delete-deny decisions even if an earlier waterfall listener skips the prepended gate.
+- **Audit and report facts.** Detection events carry all matches, `toolName`/`callId`, `rulePackVersion`, and host version; `defend_report` exposes an allowed/audit-only count.
+- **Normalization and rules.** NFKC plus zero-width stripping and Cyrillic/Greek confusable folding; 22 secret grammars (up from 12) and a rule-pack version constant. The generic-assignment entropy gate measures the captured value, not the key name.
+
+### Changed
+
+- **Services are optional by construction.** The static `inject = ['commands']` was removed; commands and tools mount through `ctx.inject`, so core detection still loads without them. The READMEs and package metadata no longer describe the plugin as frozen; 0.5.0 resumes feature work.
+- **Delete-gate paths are stricter.** Relative targets are refused (the `cd`/`workdir` ambiguity); POSIX comparisons are case-sensitive; the live `workingDirectory` service replaces `session.header.cwd` when present; non-local hosts fail closed for recursive deletes; the default tool set includes `pwsh` and the `ri` alias. The guard also recognizes PowerShell `-r`…`-recurse`, POSIX option clusters, and `cmd /s`.
+- **Old README claims corrected.** Tool-call waterfall listeners are not a broadcast guarantee; only pre-execute block tiers are monotonic; model output and context surfaces are audit-only. The five READMEs still share 19 sections and 20 config keys.
+- **Manifest observation metadata.** `dsh.capabilities` now declares `sessions:read`; workshop permissions add `session:read` and `tools:observe` for the session/event model-output observer and pre-step tool-description scan. README examples were refreshed to the current `/defend` output, and brittle source-line citations were replaced with test names.
+- **Capture and doc gates.** The demo GIF and test-run hero screenshot were regenerated with current counts; `screenshots.json` captions were updated, `check:readmes` now requires the shared visual assets in every language, and `verify:artifacts` checks those shipped files.
+- **Doctor gate refreshed.** `.github/workflows/plugin-doctor.yml` now uses the renamed `dsh-clinic` gate and README badge links point to the clinic; the local static R/K run passes with no warnings.
+- **Dependencies:** DSH devDependencies/peers to 0.3.0-rc.3, Cordis 4.2.1, loader/include 1.2.1, schemastery 3.20.1; added `@deepseek-ai/dsh-system-prompt` and `@deepseek-ai/dsh-user-approval` peers.
+
+### Fixed
+
+- Coverage truncation now combines the visible match action and the hidden-tail action through `effectiveOutcome` instead of only checking coverage when no matches were visible. Pre-execute, pre-step, post-execute, context surfaces, and the guard all use the strongest configured action.
+- `generic-assignment` no longer false-positives on `password: passwordpasswordpa`; the benchmark now reports 1.000 precision/recall/F1 on all three categories of the 105-sample in-distribution set. The upstream fixture floor remains 27/28.
+- A failing external scanner or malformed match is logged and skipped; thrown error text is not echoed because it may contain scanned credentials.
+
+## [0.4.3] - 2026-12-15
+
+### Fixed
+
+- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies aligned to the 0.3 line.
+- Docs: refresh the verified-host row in all five READMEs to `dsh-v0.3.0-rc.1` (2026-12-12) and add the missing DSH Desktop market install section to `README.en.md`. No code/API change (frozen repository).
+
+## [0.4.2] - 2026-12-12
+
+- Compatibility: verify against DeepSeek Harness 0.3.0-rc.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-rc.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
+
+## [0.4.1] - 2026-12-12
+
+- Compatibility: verify against DeepSeek Harness 0.3.0-alpha.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-alpha.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
+
 ## [0.4.0] - 2026-12-09
 
 ### Breaking
@@ -43,6 +89,10 @@
   status and the competitor comparison moved below the feature description.
   No product un-freeze.
 
+## [0.3.32] - 2026-12-05
+
+- Compatibility: declare DeepSeek Harness 0.2.3-alpha.4 support (>=0.2.3-0 <0.3.0-0 in engines.dsh and every @deepseek-ai/dsh-* peer range) and refresh README verification stamps.
+
 ## [0.3.27] - 2026-11-05
 
 ### Changed
@@ -73,11 +123,6 @@
 
 - Add a 1280×720 hero and a 960×540, 4-second terminal GIF rendered from the test run; `screenshots.json` is an object array and `capture.json` records the command.
 
-All notable changes to this project are documented in this file.
-
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
-
 ## [0.3.21] - 2026-10-10
 
 ### Changed
@@ -89,34 +134,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Both frames are that plugin's own output — the card is generated by running its
   code over its own fixture, not drawn by hand.
 
-
 ## [0.3.20] - 2026-10-05
 
 ### Changed
 
 - Correct the release date in the previous section, which was stamped with the literal string `undefined` by the release stamper. No content or behaviour change; the version is bumped only because npm will not republish an existing version.
-
-
-## [Unreleased]
-
-## [0.4.3] - 2026-12-15
-
-### Fixed
-
-- Security, correctness, documentation, and DSH 0.3.x compatibility fixes from the 2026-12-14 audit; peer dependencies aligned to the 0.3 line.
-- Docs: refresh the verified-host row in all five READMEs to `dsh-v0.3.0-rc.1` (2026-12-12) and add the missing DSH Desktop market install section to `README.en.md`. No code/API change (frozen repository).
-
-## [0.4.2] - 2026-12-12
-
-- Compatibility: verify against DeepSeek Harness 0.3.0-rc.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-rc.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
-
-## [0.4.1] - 2026-12-12
-
-- Compatibility: verify against DeepSeek Harness 0.3.0-alpha.1 and refresh the five-language README verification stamps; declared ranges are aligned to 0.3.0-alpha.1 (engines.dsh/peers only gain >=0.3.0-0 <0.4.0-0 where the previous range did not already admit it).
-
-## [0.3.32] - 2026-12-05
-
-- Compatibility: declare DeepSeek Harness 0.2.3-alpha.4 support (>=0.2.3-0 <0.3.0-0 in engines.dsh and every @deepseek-ai/dsh-* peer range) and refresh README verification stamps.
 
 ## [0.3.19] - 2026-10-05
 
@@ -184,6 +206,7 @@ Adds the versioned five-language **interoperability declaration** to the READMEs
 ### Changed
 
 - The release workflow now publishes through **npm trusted publishing** (OIDC) instead of the long-lived `NPM_TOKEN` secret: `setup-node` no longer sets `registry-url` (its empty `_authToken` line made the registry answer 404 on PUT), npm is upgraded to >= 11.5.1 before publishing, and the "NPM_TOKEN is not set -> skip" guard is gone so a missing publisher cannot turn a release into a silent no-op.
+
 ## [0.3.11] - 2026-09-18
 
 ### Added
@@ -230,13 +253,11 @@ Adds the versioned five-language **interoperability declaration** to the READMEs
 
 - Repair GBK mojibake in historical CHANGELOG entries: em/en dashes (U+9225 U+003F / U+9225 U+63F1), middle dots (U+8DEF, the mangled 8·14/8·16 postmortem dates) and an ellipsis (U+9225 U+E6C6) are restored to the clean pre-corruption text; no behavior change.
 
-
 ## [0.3.6] - 2026-09-07
 
 ### Docs
 
 - Fix the DSH plugin badge URL: shields.io rejects the four-segment static badge form with "404 badge not found"; the label now uses the documented double-dash form (`dsh--plugin`), rendering identically; no behavior change.
-
 
 ## [0.3.5] - 2026-09-07
 
@@ -247,7 +268,6 @@ Adds the versioned five-language **interoperability declaration** to the READMEs
 ### Docs
 
 - Refresh the five-language README support-version wording: the verified GitHub tag `dsh-v0.1.3-alpha.1` now leads the compatibility claim, while npm `0.1.2-rc.1` stays the published dependency-pin line (peers `>=0.1.2-rc.1 <0.2.0`); no behavior change.
-
 
 ## [0.3.4] - 2026-09-04
 

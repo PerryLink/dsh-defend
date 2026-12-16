@@ -1,7 +1,7 @@
 // Five-language README sync gate: every README must carry the same number of
-// `## ` sections as the Chinese source, state the install command, and contain
-// every configuration-table key. Section headings may be translated; the
-// Chinese file is the source of truth.
+// `## ` sections as the Chinese source, state the install command, contain
+// every configuration-table key, and reference the shared visual assets.
+// Section headings may be translated; the Chinese file is the source of truth.
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -9,6 +9,11 @@ import { fileURLToPath } from 'node:url'
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
 const FILES = ['README.md', 'README.en.md', 'README.es.md', 'README.pt.md', 'README.hi.md']
 const INSTALL_COMMAND = 'dsh plugin --profile web add dsh-defend'
+const SHARED_ASSETS = [
+  'docs/assets/dsh-defend-flow-v5-light.svg',
+  'docs/assets/dsh-defend-demo.gif',
+  'docs/assets/dsh-defend-evidence.png',
+]
 
 const failures = []
 const read = (file) => {
@@ -62,6 +67,9 @@ for (let index = 1; index < FILES.length; index++) {
   for (const key of expectedKeys) {
     if (!text.includes(`\`${key}\``)) failures.push(`${file}: missing the config key \`${key}\``)
   }
+  for (const asset of SHARED_ASSETS) {
+    if (!text.includes(asset)) failures.push(`${file}: missing shared asset ${asset}`)
+  }
 }
 
 if (failures.length > 0) {
@@ -69,4 +77,4 @@ if (failures.length > 0) {
   for (const failure of failures) console.error(`  - ${failure}`)
   process.exit(1)
 }
-console.log(`readme-sync: all ${FILES.length} READMEs share ${expectedSections} sections, the install command, and ${expectedKeys.length} config keys`)
+console.log(`readme-sync: all ${FILES.length} READMEs share ${expectedSections} sections, the install command, ${expectedKeys.length} config keys, and ${SHARED_ASSETS.length} visual assets`)

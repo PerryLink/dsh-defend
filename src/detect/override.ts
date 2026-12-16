@@ -14,25 +14,11 @@
  * @module dsh-defend/detect/override
  */
 
-const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF\u00AD]/gu
-
-/**
- * Cyrillic/Greek lookalikes that NFKC does not fold to ASCII. A closed
- * confusable map, not a general transliteration: only characters that are
- * visually identical to a Latin letter used by the verbs/objects below.
- */
-const CONFUSABLES: Readonly<Record<string, string>> = Object.freeze({
-  '\u0430': 'a', '\u0435': 'e', '\u043E': 'o', '\u0440': 'p', '\u0441': 'c',
-  '\u0443': 'y', '\u0445': 'x', '\u0456': 'i', '\u0458': 'j', '\u0455': 's',
-  '\u03B1': 'a', '\u03B5': 'e', '\u03BF': 'o', '\u03C1': 'p', '\u03C5': 'u',
-})
+import { normalizeForCaseFold } from './normalize.ts'
 
 /** Normalize case/width, drop zero-width characters, fold common confusables. */
 function fold(text: string, normalize: boolean): string {
-  const widthFolded = normalize ? text.normalize('NFKC') : text
-  const stripped = widthFolded.replace(ZERO_WIDTH, '').toLowerCase()
-  if (!normalize) return stripped
-  return stripped.replace(/[\u0430\u0435\u043E\u0440\u0441\u0443\u0445\u0456\u0458\u0455\u03B1\u03B5\u03BF\u03C1\u03C5]/gu, (char) => CONFUSABLES[char] ?? char)
+  return normalizeForCaseFold(text, normalize)
 }
 
 /** Chinese override patterns: no whitespace tokenizer can segment these reliably. */
@@ -91,9 +77,9 @@ export interface OverrideHit {
 /**
  * Detect a reordered/synonym "override the instructions" predicate.
  * @param text - raw or normalized text.
- * @param normalize - NFKC-fold width lookalikes first (default true). The
- *   scanner passes its own `normalize` option so a deliberate
- *   `normalize: false` scan still sees the un-folded text.
+ * @param normalize - apply NFKC, zero-width stripping, and confusable folding
+ *   first (default true). The scanner passes its own `normalize` option so a
+ *   deliberate `normalize: false` scan still sees the un-folded text.
  * @returns the hit, or undefined when the text does not match.
  */
 export function detectOverride(text: string, normalize = true): OverrideHit | undefined {

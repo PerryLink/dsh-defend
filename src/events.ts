@@ -32,28 +32,60 @@
  * @module dsh-defend/events
  */
 
+import type { DetectionAction, Family, Severity, Surface } from './detect/types.ts'
+
+/** Compact per-match audit facts. Matched text and offsets never leave the scanner. */
+export interface DetectionMatchSummary {
+  ruleId: string
+  family: Family
+  category: string
+  severity: Severity
+  secretType?: string
+}
+
 /** Payload type of one detection audit event. */
 export type DetectionEvent = {
   /** Where the scanned content entered the pipeline. */
-  surface: 'message' | 'tool-arguments' | 'tool-result' | 'model-output'
+  surface: Surface
   /** The rule that matched (stable upstream-derived id). */
   ruleId: string
   /** Detector family. */
-  family: 'injection' | 'jailbreak' | 'secret'
+  family: Family
   /** Upstream category the rule was ported from. */
   category: string
   /** Rule severity. */
-  severity: 'low' | 'medium' | 'high' | 'critical'
+  severity: Severity
   /** Secret subtype, present only for secret matches. */
   secretType?: string
   /** The decision taken on this match. */
-  action: 'allow' | 'ask' | 'block'
+  action: DetectionAction
+  /** False when the surface was observed only after it became immutable (model output). */
+  enforced?: boolean
   /** Whether the interception was approved (only when `action` is `ask`). */
   approved?: boolean
   /** Characters actually scanned. */
   scannedLength: number
   /** Whether the input exceeded the scan cap. */
   truncated: boolean
+  /** Every match from the same scan (bounded, rule ids and type facts only). */
+  matches?: readonly DetectionMatchSummary[]
+  /** Tool whose arguments/result were scanned. */
+  toolName?: string
+  /** Tool-call identity for correlation with tool/call and tool/result events. */
+  callId?: string
+  /** Message source kind (`user`, `agent-instructions`, `runtime-context`, …). */
+  sourceKind?: string
+  /** Unique message source kinds represented in one scan. */
+  sourceKinds?: readonly string[]
+  /** Prompt section, context name, or other non-message source label. */
+  source?: string
+  /** Step position for message/context scans. */
+  turn?: number
+  step?: number
+  /** Stable rule-pack identifier from the scanner module. */
+  rulePackVersion?: string
+  /** Installed DSH peer version that produced the event, when resolvable. */
+  hostVersion?: string
 }
 
 declare module '@deepseek-ai/dsh-session/types' {

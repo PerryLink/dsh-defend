@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="660" viewBox="0 0 1100 660" role="img" aria-label="dsh-defend detection pipeline: three interception seams converge on one scan core, which fans out into allow, ask and block verdicts, with an inline destructive-delete guard and a sanitized audit band">
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="660" viewBox="0 0 1100 660" role="img" aria-label="dsh-defend detection pipeline: core interception seams plus audit-only context surfaces converge on one scan core, which fans out into allow, ask and block verdicts, with an inline destructive-delete guard and a sanitized audit band">
 <title>dsh-defend · detection pipeline</title>
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#131a2a"/><stop offset="1" stop-color="#0c1016"/></linearGradient>
@@ -10,9 +10,9 @@
 <rect width="1100" height="660" fill="url(#bg)"/>
 <circle cx="1010" cy="86" r="230" fill="#8496f5" opacity="0.1"/>
 <text x="44" y="50" fill="#eef2fa" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="24" font-weight="700" text-anchor="start">dsh-defend · detection pipeline</text>
-<text x="44" y="78" fill="#a8b1c4" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">three seams → one automaton pass → allow / ask / block → one audit event</text>
+<text x="44" y="78" fill="#a8b1c4" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="15" font-weight="400" text-anchor="start">core seams + context audit → one automaton pass → allow / ask / block → one audit event</text>
 <text x="1056" y="46" fill="#767f92" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="end">src/index.ts · src/detect/scanner.ts</text>
-<text x="1056" y="72" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="end">62 rules = 50 patterns + 12 secret grammars</text>
+<text x="1056" y="72" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="end">72 rules = 50 patterns + 22 secret grammars</text>
 <g filter="url(#soft)"><rect x="44" y="104" width="256" height="76" rx="16" fill="#1b2231" stroke="#2e374b" stroke-width="1.5"/></g>
 <text x="64" y="132" fill="#eef2fa" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="17" font-weight="600" text-anchor="start">user message</text>
 <text x="64" y="154" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="start">agent/pre-step</text>
@@ -35,11 +35,11 @@
 <line x1="420" y1="154" x2="696" y2="154" stroke="#232b3d" stroke-width="1.5" stroke-linecap="round"/>
 <circle cx="430" cy="175" r="10.5" fill="#29324c"/>
 <text x="430" y="180" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" text-anchor="middle">01</text>
-<text x="452" y="180" fill="#eef2fa" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" text-anchor="start">NFKC normalize</text>
-<text x="452" y="197" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">lookalike Unicode folds to ASCII</text>
+<text x="452" y="180" fill="#eef2fa" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" text-anchor="start">NFKC + zero-width</text>
+<text x="452" y="197" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">confusables fold; controls stripped</text>
 <circle cx="430" cy="219" r="10.5" fill="#29324c"/>
 <text x="430" y="224" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" text-anchor="middle">02</text>
-<text x="452" y="224" fill="#eef2fa" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" text-anchor="start">10k-char head cap</text>
+<text x="452" y="224" fill="#eef2fa" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" text-anchor="start">160k-char scan cap</text>
 <text x="452" y="241" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">only the head is scanned</text>
 <circle cx="430" cy="263" r="10.5" fill="#29324c"/>
 <text x="430" y="268" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="700" text-anchor="middle">03</text>
@@ -50,7 +50,7 @@
 <text x="452" y="312" fill="#eef2fa" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="16" font-weight="600" text-anchor="start">entropy ≥ 3.0</text>
 <text x="452" y="329" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">one match per rule · secrets type-only</text>
 <line x1="420" y1="354" x2="696" y2="354" stroke="#232b3d" stroke-width="1.5" stroke-linecap="round"/>
-<text x="420" y="375" fill="#767f92" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="start">50 patterns + 12 secret grammars</text>
+<text x="420" y="375" fill="#767f92" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="start">50 patterns + 22 secret grammars</text>
 <g filter="url(#soft)"><rect x="752" y="104" width="304" height="88" rx="16" fill="#1b2231" stroke="#385f5c" stroke-width="1.5"/></g>
 <text x="772" y="134" fill="#6FD3AC" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="18" font-weight="700" text-anchor="start">allow</text>
 <text x="772" y="158" fill="#a8b1c4" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="14" font-weight="400" text-anchor="start">→ next()</text>
@@ -80,9 +80,9 @@
 <g filter="url(#soft)"><rect x="44" y="492" width="1012" height="74" rx="16" fill="#1b2231" stroke="#2e374b" stroke-width="1.5"/></g>
 <line x1="904" y1="428" x2="904" y2="492" stroke="#767f92" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="5 5"/>
 <text x="912" y="458" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">every verdict, one event</text>
-<text x="66" y="518" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600" text-anchor="start">defend/detection</text>
-<text x="228" y="518" fill="#a8b1c4" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">rule id · family · category · severity · decision · secretType</text>
+<text x="66" y="518" fill="#8496f5" font-family="Consolas, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="600" text-anchor="start">plugin:dsh-defend/detection</text>
+<text x="360" y="518" fill="#a8b1c4" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">rule id · family · severity · decision · secretType</text>
 <text x="1034" y="518" fill="#F08A9C" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="700" text-anchor="end">never matched text</text>
 <text x="66" y="546" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">append-only session event · ring buffer 200 → /defend · defend_report</text>
-<text x="44" y="610" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">Apache-2.0 · PerryLink DSH plugin family · 3 seams · 3 tiers · fail closed</text>
+<text x="44" y="610" fill="#767f92" font-family="Segoe UI, Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif" font-size="14" font-weight="400" text-anchor="start">Apache-2.0 · PerryLink DSH plugin family · core seams + context audit · 3 tiers · fail closed</text>
 </svg>

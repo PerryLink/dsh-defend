@@ -12,12 +12,12 @@
 
 *规则裁决已知的，拦截裁决其余的——一切都有审计。*
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-16）。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
 [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
-[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-plugin-doctor/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-plugin-doctor#verified-徽章)
+[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-clinic/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-clinic#已验证徽章)
 [![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-zh.svg)](https://dsh.market/)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-brightgreen.svg)](#)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-defend/ci.yml?branch=main&label=CI)](https://github.com/PerryLink/dsh-defend/actions)
@@ -52,12 +52,10 @@ DeepSeek Harness 的官方 sandbox 与审批系统负责执行层面的删除拦
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-defend-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend 检测管线：三处拦截点汇入一个扫描核，分流为 allow / ask / block，底部是脱敏审计">
+  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend 检测管线：核心 seam 与仅审计的上下文/模型输出检查汇入一个扫描核">
 </picture>
 
-*检测管线：三处拦截点汇入一个扫描核，命中后按 family 走 allow / ask / block 三档裁决，每次裁决留一条脱敏事件。*
-
-*同一次运行，动图版。*
+*核心检测管线：消息、工具参数与结果汇入一个扫描核；system prompt / 工具描述与已提交模型输出只做审计。命中按 allow / ask / block 裁决，每次裁决留一条脱敏事件。*
 
 ## ⭐ 如果它帮到了你
 
@@ -65,71 +63,65 @@ DeepSeek Harness 的官方 sandbox 与审批系统负责执行层面的删除拦
 
 *English:* part of a 99 plugin family for DeepSeek Harness. If it is useful, **a star helps the next person find it** — nothing is gated behind it.
 
-## Comparison
+## Benchmark
 
-![dsh-defend 的实测对比柱状图](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
+![dsh-defend 红队基准：逐类 F1](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
 
-105 samples (75 positive / 30 negative) · from benchmark/RESULTS.md in this repo
+105 samples (75 positive / 30 negative) · current scanner: 1.000 F1 per category · from benchmark/RESULTS.md
 
 ## 兼容性
 
 | 方面 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1`（2026-12-12 核验；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`）。0.2.3+ 的 `Session.append` 仍无法给非表面事件盖章，但宿主提供 `appendPluginRecord`，它提交的插件记录自带 `ignorable: true`：会话日志审计以 `plugin:dsh-defend/detection` 记录写入并默认开启；`0.1.x` 与 `0.2.0`–`0.2.2` 仍失败关闭式停用（`detection.allowUnmarkedAudit: true` 可显式恢复旧路径）。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退。已于 2026-12-12 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
-| Node | `^22.19.0 \|\| >=24.0.0` |
-| 平台 | 全部（纯 host；无原生代码、无网络）。破坏性删除守卫保留 Windows 盘符/挂载语义，同时在 POSIX 上解析绝对路径与相对工作区路径（工作区内放行、工作区外/受保护路径拒绝，glob/未知变量拒绝） |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-16 核验；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`）。0.2.3+ 的 `Session.append` 仍无法给非表面事件盖章，但宿主提供 `appendPluginRecord`，它提交的插件记录自带 `ignorable: true`：会话日志审计以 `plugin:dsh-defend/detection` 记录写入并默认开启；`0.1.x` 与 `0.2.0`–`0.2.2` 仍失败关闭式停用（`detection.allowUnmarkedAudit: true` 可显式恢复旧路径）。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退。已于 2026-12-16 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
+| Node | `^22.19.0 \|\| >=24.9.0` |
+| 平台 | 全部（纯 host；无原生代码、无网络）。破坏性删除守卫要求目标为实时工作目录内的显式绝对路径（旧宿主才回退到 session header），非本地执行 host 一律拒绝；保留 Windows 盘符/挂载语义。system prompt/工具描述上下文默认只审计 |
 | 模型 | 任意（检测发生在内容到达模型之前） |
 
 ## 你能得到什么
 
 `dsh-defend` 在 agent 面前放了两层相互独立的防线：
 
-1. **危险删除门禁** —— 8·14/8·16 事故教训的可执行形态。在 `tools/pre-execute` 上，递归删除类 shell 命令被拒绝，除非**每个**目标都是会话工作区内的显式绝对路径且不触碰受保护前缀（家目录配置、`.dsh`/`.claude`、系统目录）。dry-run 标记（`-WhatIf`、`--dry-run`、`git clean -n`）放行——它们正是教训要求的删除前核对。
-2. **检测层** —— 移植自四个上游资产（均为 Apache-2.0，见 THIRD_PARTY_NOTICES.md）：25 条 Prompt-Injection-Payloads 规则、25 条 Jailbreak-Detector 模式（纯 TypeScript Aho-Corasick 自动机）、来自 Secret-Key-Leaker-Detect 与各签发方公开文档的 12 条密钥语法（合计 62 条规则）、以及原样保留为回归基准的 Prompt-Attack-Dataset。
+1. **危险删除门禁** —— 8·14/8·16 事故教训的可执行形态。在 `tools/pre-execute` 上，递归删除（PowerShell `-Recurse`、POSIX `rm -rfv`、`ri`、cmd `/s`）被拒绝，除非**每个**目标都是实时工作目录内的显式绝对路径且不触碰受保护前缀（家目录配置、`.dsh`/`.claude`、系统目录）。相对路径被拒绝，因为 `cd`/`workdir` 可以改变它指向的位置；非本地执行 host（例如 SSH）一律失败关闭。当 `action` 为 `deny` 时，配置为 block 的层级还会通过 `tools.guard` 单调执行，上游 waterfall 监听者无法绕过；dry-run 标记仍然放行。
+2. **检测层** —— 72 条确定性规则：25 条 Prompt-Injection-Payloads 规则、25 条 Jailbreak-Detector 模式（纯 TypeScript Aho-Corasick）、来自 Secret-Key-Leaker-Detect 与各签发方公开文档的 22 条密钥语法，以及原样保留的 Prompt-Attack-Dataset 回归基准。扫描前会移除零宽控制字符并折叠西里尔/希腊形近字符。覆盖进入模型的消息（含 runtime context 与附件名）、工具参数的全部字符串叶子、结构化/PTC 值、工具结果与最终下游变换、system prompt sections 与当前工具描述。
 
-三个拦截点，同一套决策模型：
+扫描面与决策：
 
-| 拦截点 | 扫描内容 | 决策 |
+| 接缝 | 扫描内容 | 决策 |
 |---|---|---|
-| `agent/pre-step` | 进入模型的消息 | allow → `next()`；ask → 审批；block → 拒绝本步 |
-| `tools/pre-execute` | 工具参数 | allow → `next()`；ask → 审批；block → deny |
-| `tools/post-execute` | 工具结果 | allow → `next()`；ask → 审批；block → 纠正性反馈 |
+| `agent/pre-step` | 最终消息，含下游追加的 runtime context | allow → `next()`；ask → 审批；block → 拒绝本步 |
+| `tools/pre-execute` | 工具参数的所有字符串叶子 | allow → `next()`；ask → 审批；block → deny |
+| `tools/post-execute` | 派发结果与最终 decision，含 content/value/附加 context | allow → `next()`；ask → 审批；block → 纠正性反馈 |
+| `system-prompt/assemble` + pre-step 工具清单 | system prompt sections、工具描述（含参数 schema） | `contextAction`（默认 `allow`：只审计） |
+| `tools.guard` | block 层级兜底 | 单调拒绝 |
+| `session/event` | 已提交的 assistant 输出 | 只审计观察（`scanModelOutput`） |
+| `ctx.defend` | 可复用扫描服务 | 注册同步外部 scanner |
 
-默认：每个 family 均为 ask，**critical** 级密钥一律 block（上游「见即中断」语义）。没有审批应答者即失败关闭。每次放行都调用 `next()`——下游策略插件永不被短路。
+默认：每个 family 为 ask，**critical** 密钥一律 block，上下文只审计（`contextAction: allow`）。没有审批应答者即失败关闭。干净/allow 路径委托 `next()`；block/ask 会按设计接管 waterfall。ask 仍依赖应答者合作，配置为 block 的层级通过 `tools.guard` 单调执行。`agent/pre-step` 在 `next()` 之后扫描最终 decision，因此下游追加的 runtime context 也被覆盖。
 
 ```text
-入站消息 ── agent/pre-step ── 扫描 ── 干净 → next()/enter
+入站消息 ── agent/pre-step ── 扫描最终消息 ── 干净 → next()/enter
 工具参数 ── tools/pre-execute ── 扫描 ── 放行 → next()
-工具结果 ── tools/post-execute ── 扫描 ── 拦截 → 反馈
+工具结果 ── tools/post-execute ── 扫原始 + 最终 ── 拦截 → 反馈
+system prompt / 工具描述 ── 上下文扫描（默认只审计）
                               │
                               └─ plugin:dsh-defend/detection 审计
                                  （规则 id/类别/严重度/决策——从不含匹配文本）
 ```
 
-## 维护状态：🧊 已冻结
+## 维护状态：🟢 已解冻（0.5.0）
 
-> **2026-10-05 起冻结，不再新增功能。** 本包仍可正常使用，**没有退役**——但不再投入功能开发，只有真实故障才会修复。
+> **2026-12-16 起恢复功能开发。** 0.5.0 面向 DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1，补齐 Windows `pwsh`、实时 `workingDirectory` 与非本地 host、PTC 结构化值、截断尾部与 `tools.guard` 单调块，并新增 system prompt / 工具描述上下文审计、已提交 assistant 输出的只读审计、`ctx.defend` 扫描服务与按规则动作覆盖。
 
-维护者判定该能力面**生态已收敛到更广泛采用的实现**，因此把精力移到了别处。
+**定位。** 本包负责确定性的内容风险检测与审计（prompt injection / jailbreak / secret）。执行与权限决策继续交给官方 sandbox、审批系统与 `dsh-permission-rules`；脱敏/恢复由 `dsh-mask` 负责；语义动作评审由 `dsh-auto-review` 负责；安装前供应链检查由 `dsh-security-pack` 负责。本包不再与它们争夺执行层。
 
-| | 包 | 周下载量 |
-|---|---|---|
-| **本包** | `dsh-defend` | 937 |
-| 更广泛采用的实现 | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
-
-**为什么它是主流选择。** `cc-safety-net` 作为编程 Agent 的 CLI hook，拦截破坏性命令与密钥文件访问。
-
-**本包仍然独有的能力。** 从 prompt-injection / jailbreak / secret-leaker 三个上游资产集移植的 **Aho-Corasick 模式引擎**；对**用户消息、工具参数、工具结果**三处做 allow/ask/block 三档拦截；以及经脱敏的 `plugin:dsh-defend/detection` 会话审计记录。上面的替代品范围更窄（只管破坏性命令与密钥文件），但采用度高出一个数量级。
-
-👉 **新工作以 `cc-safety-net` 为破坏性命令闸门的主流选择；若你要的是更宽的检测面，本包仍是更广的那个，但已冻结不再加功能。** 已安装的照常可用，没有任何东西被移除。
-
-*完整证据（含宿主版本兼容矩阵）见 `dsh-plugin-supersession-review-20261005.md`；英文版见 [README.md](README.md) 的 **Maintenance status: 🧊 FROZEN** 一节。*
+**维护方式。** 兼容性按 DSH 发布线更新；功能取舍以“可在官方 seam 上确定性执行、且审计可重建”为准。已安装的旧版本继续工作，没有移除任何已有能力。
 
 ## 快速开始
 
-![dsh-defend 真实终端运行](docs/assets/dsh-defend-demo.gif)
+![dsh-defend 终端演示动画](docs/assets/dsh-defend-demo.gif)
 
-*本仓库一次真实运行的动图回放。*
+*安装、`/defend` 与红队基准的终端演示动画。*
 
 ```sh
 dsh plugin --profile web add github:PerryLink/dsh-defend
@@ -159,7 +151,7 @@ dsh --profile web --dump-config | grep -A3 'id: dsh-defend'
 
 #### 详细示例
 
-**命令**
+**工具**
 
 ~~~sh
 defend_report
@@ -174,10 +166,10 @@ defend_report
 **输出**
 
 ~~~text
-dsh-defend: 0 recorded detection(s), 0 blocked, 0 asked.
+dsh-defend: 0 recorded detection(s) — 0 blocked, 0 asked, 0 allowed/audit-only.
 ~~~
 
-*来源 `tests/lifecycle.spec.ts:91-126 (canonical empty value at :110-117); src/index.ts:772-775`*
+*来源：`tests/lifecycle.spec.ts` 的 “tool three interfaces” 用例及构建产物。*
 
 #### 失败分支
 
@@ -193,7 +185,7 @@ Remove-Item -Recurse
 {"kind":"deny","reason":"blocked dangerous recursive delete command (Remove-Item -Recurse): no explicit target path was printed. Dry-run first (Remove-Item -WhatIf / git clean -n / list the directory), verify each target one by one, then retry with an explicit absolute path"}
 ~~~
 
-*来源 `plugins/dsh-defend/src/index.ts:376-379; plugins/dsh-defend/tests/destructive-delete.spec.ts:68-71; verified via plugins/dsh-defend/lib/index.js`*
+*覆盖：`tests/destructive-delete.spec.ts` 与 `tests/guard-hook.spec.ts`。*
 
 #### 简短示例
 
@@ -207,15 +199,19 @@ Remove-Item -Recurse
 |---|---|---|
 | `enabled` | `true` | 两层防线总开关 |
 | `action` | `deny` | 危险删除门禁动作（`deny` / `ask`） |
-| `toolNames` | `['bash','persistent-bash','terminal-bash']` | 门禁评审命令参数的工具注册名 |
+| `toolNames` | `['bash','pwsh','persistent-bash','terminal-bash']` | 门禁评审命令参数的工具注册名 |
 | `detection.enabled` | `true` | 检测层开关 |
-| `detection.maxScanChars` | `160000` | 单次扫描的字符上限；超出即截断，检测层按注入档 ask/block，不静默放行 |
-| `detection.normalizeUnicode` | `true` | 扫描前 NFKC/Unicode 归一化（堵 lookalike-Unicode 绕过） |
+| `detection.maxScanChars` | `160000` | 单次扫描的字符上限；超出即截断，未覆盖尾部按最严格的已配置动作处理 |
+| `detection.normalizeUnicode` | `true` | 扫描前 NFKC + 零宽控制字符清理 + 形近字符折叠 |
 | `detection.secretMinEntropy` | `3.0` | 密钥命中后的最小 Shannon 熵（bits/字符），低于阈值视为误报丢弃；`0` 关闭 |
 | `detection.injectionAction` | `ask` | 注入类：`allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | 越狱类：`allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | 密钥类：`allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | critical 密钥无视 secretAction 一律 block |
+| `detection.scanContexts` | `true` | 扫描 system prompt 与当前工具描述（含参数 schema） |
+| `detection.contextAction` | `allow` | 上述上下文命中时的动作：`allow`（仅审计）/ `ask` / `block` |
+| `detection.scanModelOutput` | `true` | 审计扫描已提交的 assistant 输出（仅审计，不拦截） |
+| `detection.ruleActions` | `{}` | 按规则 id 覆盖 family 默认动作，例如 `{ "ii-001": "block" }` |
 | `detection.audit` | `true` | 写 `plugin:dsh-defend/detection` 会话审计记录（0.2.3+） |
 | `detection.allowUnmarkedAudit` | `false` | 仅 `0.1.x` / `0.2.0`–`0.2.2` 旧宿主：没有可盖章 API 时是否仍写旧 `defend/detection` 审计（接受会话无法恢复的风险）；0.2.3+ 自动走插件记录，无需此开关 |
 | `detection.maxReportEntries` | `200` | 内存环形缓冲条数上限 |
@@ -226,42 +222,56 @@ Remove-Item -Recurse
 
 | 界面 | 类型 | 说明 |
 |---|---|---|
-| `defend_report` | 工具 | 汇总（记录/拦截/询问数）、按 family 计数、最近 20 条——从不含匹配文本 |
-| `/defend` | 命令 | 同样的汇总文本 |
-| `agent/pre-step` | 监听 | 入站消息扫描（enter/reject） |
-| `tools/pre-execute` | 监听 | 工具参数扫描（deny/ask）+ 危险删除门禁 |
-| `tools/post-execute` | 监听 | 工具结果扫描（block 反馈） |
+| `defend_report` | 工具 | 统计（记录/拦截/询问/放行）、按 family 计数、最近 20 条——从不含匹配文本 |
+| `/defend` | 命令 | 同样的汇总文本；`/defend doctor` 报告规则包、宿主 peer、守卫、审计和上下文设置 |
+| `ctx.defend` | 服务 | `scan(text)`、`registerScanner({ id, scan })`、`rulePackVersion`、`scannerIds` |
+| `agent/pre-step` | 监听 | 最终消息（含 runtime context）与当前工具描述 |
+| `tools/pre-execute` | 监听 | 工具参数的所有字符串叶子（deny/ask）+ 危险删除门禁 |
+| `tools/post-execute` | 监听 | 派发结果与最终下游 decision（block 反馈） |
+| `system-prompt/assemble` | 监听 | system prompt sections（默认只审计） |
+| `session/event` | 观察者 | 已提交的 assistant 输出（只审计，`enforced: false`） |
+| `tools.guard` | 守卫 | 对配置为 block 的删除/检测层级做单调拒绝 |
+
+纯扫描器还以 `dsh-defend/detect` 子路径发布（`buildScanner`、`normalizeForScan`、`detectOverride`、`RULE_PACK_VERSION` 与规则数组）；`ctx.defend` 是同一扫描器的运行时服务。
 
 ## 权限与数据
 
-- **权限**：ask 决策走官方审批接缝；绝不重实现或绕过。workshop manifest 声明 `session:append` 与 `network:none`。
-- **数据**：不落盘任何东西；报告环形缓冲仅在内存且有界。无网络请求、无子进程。
-- **会话日志**：`plugin:dsh-defend/detection` 记录只带规则 id、family、类别、严重度、密钥类型、决策与扫描事实——匹配文本从不入日志，密钥匹配在构造上只留类型。
+- **权限**：ask 决策走官方审批接缝；绝不重实现或绕过。workshop manifest 声明 `session:append`、`session:read`、`tools:observe` 与 `network:none`。插件提供一个进程内服务 `ctx.defend`，不申请额外 sandbox 或网络权限。
+- **数据**：本插件不落盘文件；报告环形缓冲仅在内存且有界。无网络请求、无子进程。`ctx.defend` 是进程内服务；其他插件注册的同步 scanner 在宿主进程内运行，不属于本插件的信任边界。
+- **会话日志**：`plugin:dsh-defend/detection` 记录只带规则 id、family、类别、严重度、密钥类型、决策与扫描事实——匹配文本从不入日志，密钥匹配在构造上只留类型。模型输出记录带 `enforced: false`，因为输出已经提交。
 
 ## 安全边界
 
 - **检测，而非执法。** 门禁与检测层只在官方 seam 上产出 deny/ask/block 决策；沙箱与审批系统仍是执行权威。
-- **失败关闭。** 审批应答者缺失、会话缺失或服务面缺失时，一律退化为最严格决策——绝不静默放行。
-- **内容不出进程。** 扫描在本地完成；审计事件已脱敏；密钥绝不入日志、展示或报告。
-- **有界工作。** 扫描上限（`detection.maxScanChars`，默认 160000）、每规则至多一条匹配、环形缓冲上限，恶意输入无法消耗无界资源；**超限不静默放行**——未扫到的尾部按注入档 ask/block 处理。
+- **决策失败关闭。** 审批应答者或审批服务缺失时，ask 决策失败关闭；配置为 block 的层级不会被降级为 allow。上下文只审计（`contextAction: allow`）是有意的默认策略，不是故障路径。
+- **工具调用 block 单调，ask 依赖合作。** 配置为 block 的工具调用层级（删除 deny 与 pre-execute 检测规则）会通过 `tools.guard` 再次检查，上游 waterfall 监听者无法绕过。ask 仍是合作式的：只有链条仍到达它时才能询问。
+- **内容不出进程。** 扫描在本地完成；审计事件已脱敏；密钥绝不入日志、展示或报告。模型输出在提交后只做审计，永不拦截。
+- **有界工作。** 扫描上限（`detection.maxScanChars`，默认 160000）、每规则至多一条匹配、环形缓冲上限，恶意输入无法消耗无界资源；**未覆盖的尾部不静默放行**——按最严格的已配置动作处理（family/规则，或上下文面的 `contextAction`）。
 
 ## 已知限制
 
-- **检测缺口。** 规则库覆盖已移植词汇及其容错变体；新式措辞、形近 Unicode 编码（NFKC 归一化列为后续工作）与多步攻击可能绕过。基准把实测下限（上游数据集 27/28）钉进测试，回归可见。
+- **检测缺口。** 规则库是确定性的，受词汇/匹配器约束；新式措辞、未见过的编码与多步攻击可能绕过。已实现 NFKC、零宽字符清理和形近字符折叠，但新凭证格式仍需规则补充。基准把上游 fixture 的 27/28 钉进测试，当前 105 个样本的分布内指标为 1.000；两者都不是语义保证。
 - **无模型级判定。** `dsh-defend` 是确定性的，绝不调用模型，无法判断全新意图。
 - **消息拒绝是静默的。** `agent/pre-step` 的 reject 不给模型理由（seam 没有理由字段）；审计事件记录规则事实。
+- **上下文默认只审计。** system prompt / 工具描述命中会记录，但除非把 `contextAction` 设为 `ask` 或 `block`，否则不拦截。工具描述在每个 pre-step 从当前工具清单读取，并按内容哈希缓存。
+- **模型输出只审计。** assistant 输出在提交后被观察，事件记录 `enforced: false`；没有对模型输出的脱敏或拦截。
+- **不扫描图像、OCR、音频和二进制载荷。** 只收集文本字段与附件名。
+- **单调守卫的范围。** 只有 pre-execute 的工具调用 block 层级由 `tools.guard` 兜底；`agent/pre-step` 与 `tools/post-execute` 的 block 仍是 waterfall 决策。上游监听者如果不调用 `next()` 就返回，可以跳过它们。
+- **外部 scanner 是同步、进程内的。** 没有异步或 ML 集成钩子；这类分类器需要由其他层补上。失败的 scanner 或畸形匹配会被记录并跳过，内置扫描继续。
 - **会话审计与 `ignorable` 标记。** 0.4.2 起，`0.2.3+` 宿主上的审计写为插件记录 `plugin:dsh-defend/detection`：宿主 `appendPluginRecord` 在提交时强制 `ignorable: true`，严格读取路径会安全跳过不认识的记录，会话不会因审计而无法恢复（2026-12-09 对已安装 `0.2.3-alpha.4` 复核：记录带标记，`checkSessionLog` 可重建）。这些线上的 `Session.append` 仍会丢弃选项袋，因此旧 `defend/detection` 路径不再用于默认写入；`0.1.x` 与 `0.2.0`–`0.2.2` 没有可盖章 API，仍在第一次追加前失败关闭式停用审计，除非 `detection.allowUnmarkedAudit: true` 显式接受风险。**迁移提示：** 0.4.2 之前的 `defend/detection` 事件保持原类型、不会被重写，新版本也不再写它；读取含未标记旧事件的日志时，严格宿主的行为与旧版本一致。见 [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)。
 
 ## 开发
 
 ```sh
-pnpm install        # node ^22.19 || >=24
-pnpm run typecheck  # tsc：src + tests，对照本地 harness checkout
-pnpm run typecheck:ci  # tsc：对照已发布的 0.1.7-rc.2 类型（无 paths）
-pnpm test           # vitest：112 个测试、10 个套件（含检测基准与规则清点一致性）
+pnpm install        # node ^22.19 || >=24.9
+pnpm run lint
+pnpm run typecheck  # tsc：src + tests，对照安装的 0.3.0-rc.3 peers
+pnpm run typecheck:ci  # tsc：对照已发布的 0.3.0-rc.3 类型（无 paths）
+pnpm test           # vitest：156 个测试、11 个套件（6 个 Windows-only 用例在 POSIX 跳过）
 pnpm run build      # tsdown bundle + tsc 声明（lib/）
 pnpm run verify:self-contained  # 依赖声明全部来自 registry
 pnpm run verify:artifacts       # 构建产物 ESM 面 + 发布文件齐全
+pnpm run check:readmes          # 五语 README 同步门
 pnpm pack           # 发布用 tarball
 ```
 
@@ -271,23 +281,15 @@ pnpm pack           # 发布用 tarball
 
 ## 与其他 DSH 插件的互操作
 
-已对照 **DSH `0.3.0-rc.1`**（本 README 面向的运行时）与 2026-10-05 实测的高星插件集验证。
+本插件注册监听器、守卫、工具、命令和一个服务；不注册客户端 slot、HTTP 路由或 patch 覆盖，也不改原型、不改写 `process.env`、不替换全局 fetch dispatcher。共享面具体如下：
 
-本插件**不干扰**其他插件，包括广泛安装的高星插件：
-
-- **无工具名冲突。** 所有工具都带命名空间，不占用任何已被内置工具或其他插件持有的裸名。
-- **无服务键冲突。** 不提供任何服务键，因此不存在服务键冲突。
+- **工具/命令名。** 注册一个裸工具 `defend_report` 和一个裸命令 `defend`。它们是有意的公开名字；目前未在 DSH 插件生态中观察到冲突，但这是兼容性选择，不是命名空间保证。
+- **服务键。** 只提供一个服务键 `ctx.defend`，作为公开契约。与其他插件发生 `defend` 服务键冲突是可能的，应视为宿主级配置冲突。
 - **无 slot 冲突。** 不注册客户端 slot key，因此不参与 `shadows-shipped-ui` 座位争抢。
 - **无 HTTP 路由冲突。** 不注册任何 `webServer` 前缀。
 - **无 patch 层冲突。** 组合包 patch 只 `insert` 自己那一行，从不覆写内置行的 `config`。
-- **无全局改写。** 不改原型、不改写 `process.env`、不替换全局 fetch dispatcher。
 
-**共享事件监听器在构造上就不互相干扰。** 它用 `ctx.on()` 监听顺序敏感事件 `agent/pre-step`, `tools/post-execute`, `tools/pre-execute` —— Cordis 的**广播**语义：每个监听器都会运行，任何一个都无法饿死其他监听器。**此处每个监听器都通过 `next()` 委托**，因此链条绝不会被短路；改写作用在 `next()` 产出的值上，而不是用它顶替返回：
-  - `agent/pre-step` — also used by `dsh-routing-suite` (7000★, 7 listeners), `modlens` (4122★), `dsh-purge` (3317★), `dsh-agent-teams` (1923★), `dsh-context` (1849★).
-  - `tools/post-execute` — also used by `cc-safety-net` (1576★).
-  - `tools/pre-execute` — also used by `cc-safety-net` (1576★).
-
-静态证据：`dsh-plugin-doctor` 的 K10–K13 在本仓全部为 `pass`。
+**共享监听器遵循 Cordis 事件语义，而不是“广播保证”。** 它在 `agent/pre-step`、`tools/pre-execute`、`tools/post-execute`、`system-prompt/assemble` 上注册 waterfall 监听器，在 `session/event` 上注册观察者，并注册 `tools.guard` 兜底。waterfall 监听器按顺序执行；上游监听者一旦接管决策，下游就可能被跳过。干净/allow 路径通过 `next()` 委托，block/ask 决策会按设计停止链条。配置为 block 的工具调用层级还会通过 `tools.guard` 单调执行；ask 决策仍是合作式的。本插件不假设其他监听器一定运行。这些 seam 与其他策略插件共享（例如 `dsh-routing-suite`、`modlens`、`dsh-purge`、`dsh-agent-teams`、`dsh-context`、`cc-safety-net`），一次调用中 block 决策会按设计胜出。
 
 ## Topics
 
@@ -327,7 +329,7 @@ pnpm pack           # 发布用 tarball
 | **[dsh-contract-stance](https://github.com/PerryLink/dsh-contract-stance)** |  |
 | **[dsh-customs-doc-check](https://github.com/PerryLink/dsh-customs-doc-check)** |  |
 | **[dsh-data-quality](https://github.com/PerryLink/dsh-data-quality)** |  |
-| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🧊 已冻结 — 见仓库 README |
+| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🟢 活跃 — 见仓库 README |
 | **[dsh-demurrage-ledger](https://github.com/PerryLink/dsh-demurrage-ledger)** |  |
 | **[dsh-dida](https://github.com/PerryLink/dsh-dida)** |  |
 | **[dsh-doublecheck](https://github.com/PerryLink/dsh-doublecheck)** |  |

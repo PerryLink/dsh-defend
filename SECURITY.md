@@ -30,8 +30,10 @@ That flow keeps the report confidential while we triage, and it is the channel w
 
 This plugin is a detection and interception layer inside the harness. Its own guarantees:
 
-- Interceptions ride the official seams (`tools/pre-execute`, `tools/post-execute`, `agent/pre-step`, the approval service) — the plugin never re-implements or bypasses them, and every pass-through calls `next()`.
-- Audit events are sanitized by construction: rule id, family, severity, and decision only; matched text never reaches the session log, and secret matches are type-only.
-- The plugin performs no network requests, stores no credentials, and executes no subprocesses.
+- Interceptions and audits ride the official seams (`tools/pre-execute`, `tools/post-execute`, `agent/pre-step`, `system-prompt/assemble`, the approval service, and session events) — the plugin never re-implements or bypasses them. Clean/allow paths call `next()`; block/ask decisions may deliberately preempt the waterfall, and configured tool-call blocks are also checked monotonically through `tools.guard`.
+- Audit events are sanitized by construction: rule ids, family, category, severity, secret type, decision, and scan facts only; matched text never reaches the session log, and secret matches are type-only.
+- `ctx.defend` exposes the scanner in process. External synchronous scanners and the plugin itself receive no extra sandbox or network authority. The plugin performs no network requests, stores no credentials, and executes no subprocesses.
+- System-prompt/tool-description context and committed assistant output are audit-only by default (`contextAction: allow`, `enforced: false` for model output); enabling `contextAction: ask`/`block` is an explicit policy choice.
+- Manifest metadata declares the observation surfaces: `sessions:read`/`sessions:write` capabilities and `session:append`, `session:read`, `tools:observe`, `network:none` permissions.
 
 Bypasses of this detector are detection gaps (false negatives), not vulnerabilities in the harness itself — but report them anyway so the rule library can improve. Vulnerabilities in the harness itself should be reported to the official harness maintainers instead.

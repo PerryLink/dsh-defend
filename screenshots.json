@@ -3,12 +3,12 @@
     "path": "docs/assets/dsh-defend-hero.png",
     "kind": "hero",
     "alt": "dsh-defend terminal output",
-    "caption": "Real dsh-defend test run; 92 tests passed."
+    "caption": "Real dsh-defend test run; 156 tests (150 passed, 6 Windows-only skipped on POSIX)."
   },
   {
     "path": "docs/assets/dsh-defend-demo.gif",
     "kind": "demo",
     "alt": "Animated dsh-defend terminal session",
-    "caption": "The same run, assembled line by line."
+    "caption": "Animated terminal walkthrough of install, /defend, and the red-team benchmark."
   }
 ]

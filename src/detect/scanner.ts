@@ -14,6 +14,7 @@ import { detectOverride } from './override.ts'
 import { SECRET_RULES, SECRET_TYPE_BY_RULE_ID } from './secrets.ts'
 import type { Family, MatchInfo, Rule, ScanReport, Severity } from './types.ts'
 import { FAMILIES, severityRank } from './types.ts'
+import { normalizeForScan } from './normalize.ts'
 
 /**
  * Default cap on scanned characters per scan. Kept well above the previous
@@ -25,19 +26,6 @@ export const DEFAULT_MAX_SCAN_CHARS = 160_000
 
 /** Default cap on reported matches per scan (bounded memory on hostile input). */
 export const DEFAULT_MAX_MATCHES = 100
-
-/**
- * Normalize text to NFKC so lookalike/full-width Unicode collapses to its
- * ASCII compatibility equivalent before any matcher runs. This closes the
- * lookalike-Unicode bypass: `ℍow to ḥack a ѕystem` scans as
- * `How to hack a system`, so an obfuscated needle still matches. Applied to
- * the scanned head only; match offsets are relative to the normalized text.
- * @param text - raw text to normalize.
- * @returns the NFKC-normalized text.
- */
-export function normalizeNfkc(text: string): string {
-  return text.normalize('NFKC')
-}
 
 /** Every rule the scanner consults, in build order. */
 const ALL_RULES: readonly Rule[] = Object.freeze([...INJECTION_JAILBREAK_RULES, ...SECRET_RULES])
@@ -95,7 +83,7 @@ export function buildScanner(): Scanner {
     const families = new Set(options.families ?? FAMILIES)
     const covered = Math.min(text.length, maxChars)
     const head = covered === text.length ? text : text.slice(0, covered)
-    const scanned = options.normalize === false ? head : normalizeNfkc(head)
+    const scanned = options.normalize === false ? head : normalizeForScan(head)
 
     const seen = new Set<string>()
     const matches: MatchInfo[] = []
@@ -132,15 +120,18 @@ export function buildScanner(): Scanner {
           // A low-entropy earlier match must not hide a later real secret of
           // the same rule: keep scanning the rest of the text for this regex
           // until a match passes the entropy gate (or the text ends).
-          do {
+          for (;;) {
             found = regex.exec(scanned)
             if (found === null) break
-            if (rule.family !== 'secret' || minSecretEntropy <= 0 || shannonEntropy(found[0]) >= minSecretEntropy) break
+            const value = rule.family === 'secret' && rule.secretValueGroup !== undefined
+              ? (found[rule.secretValueGroup] ?? found[0])
+              : found[0]
+            if (rule.family !== 'secret' || minSecretEntropy <= 0 || shannonEntropy(value) >= minSecretEntropy) break
             if (!regex.global || found[0].length === 0) {
               found = null
               break
             }
-          } while (true)
+          }
         } catch {
           continue // A hostile regex could never get here (rules are trusted); fail per-rule.
         }

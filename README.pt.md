@@ -12,12 +12,12 @@
 
 *Regras decidem o conhecido. A interceptação decide o resto — e tudo fica auditado.*
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-16).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
 [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
-[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-plugin-doctor/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-plugin-doctor#verified-徽章)
+[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-clinic/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-clinic#已验证徽章)
 [![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-en.svg)](https://dsh.market/)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-brightgreen.svg)](#)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-defend/ci.yml?branch=main&label=CI)](https://github.com/PerryLink/dsh-defend/actions)
@@ -53,29 +53,24 @@ Defesa contra injeção de prompts, jailbreak e vazamento de segredos para o Dee
 
 Regras decidem o conhecido. A interceptação decide o resto — e tudo fica auditado.
 
+**Primeiro a divisão do trabalho: operações destrutivas pertencem ao sandbox oficial; injeção e segredos pertencem a este pacote.**
+
+O sandbox oficial e o sistema de aprovação do DeepSeek Harness detêm o gate de exclusão na camada de execução; este pacote não os substitui nem assume autoridade de execução. A camada de detecção cobre o risco de conteúdo que o sandbox não cobre: **prompt injection / jailbreak** é identificado antes de chegar ao modelo, e **segredos / credenciais** são interceptados em argumentos e resultados de ferramentas. As decisões continuam aterrissando nos seams oficiais (deny / ask / block). A guarda de exclusão recursiva aqui incluída é um complemento antes do sandbox, não uma segunda autoridade de execução.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-defend-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="pipeline de detecção do dsh-defend: três pontos de interceptação convergem em um núcleo de varredura, ramificam em allow / ask / block e fecham com a faixa de auditoria sanitizada">
+  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="pipeline de detecção do dsh-defend: seams principais e verificações somente auditoria de contexto/saída do modelo convergem em um núcleo de varredura">
 </picture>
 
-*Pipeline de detecção: três pontos de interceptação convergem em um núcleo de varredura; cada acerto passa por allow / ask / block e deixa um evento sanitizado.*
+*Pipeline principal de detecção: mensagens, argumentos e resultados convergem em um núcleo de varredura; verificações de system prompt/descrições e saída já publicada do modelo são somente auditoria. Cada acerto passa por allow / ask / block e deixa um evento sanitizado.*
 
-*A mesma execução, animada.*
+## Status de manutenção: 🟢 DESCONGELADO (0.5.0)
 
-## Status de manutenção: 🧊 CONGELADO
+> **O desenvolvimento de recursos foi retomado em 2026-12-16.** 0.5.0 mira DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: fecha `pwsh` no Windows, `workingDirectory` ao vivo e host não local, valores estruturados PTC, cauda truncada e blocos monotônicos de `tools.guard`, e adiciona auditoria de system prompt/descrições de ferramentas, observação somente leitura da saída do assistant já publicada, o serviço de varredura `ctx.defend` e sobrescritas de ação por regra.
 
-> **Congelado em 2026-10-05. Sem novos recursos.** Este pacote continua funcionando e **não foi aposentado**, mas não recebe mais trabalho de recursos; apenas uma falha real será corrigida.
+**Posicionamento.** Este pacote detém a detecção e auditoria determinísticas de riscos de conteúdo (prompt injection / jailbreak / secret). A execução e a política de permissões ficam com o sandbox oficial, o sistema de aprovação e `dsh-permission-rules`; `dsh-mask` detém a redação/restauração; `dsh-auto-review` a revisão semântica de ações; `dsh-security-pack` as verificações de cadeia de suprimentos antes da instalação. Este pacote não compete mais pela camada de execução.
 
-Os mantenedores consideram que nesta capacidade **a comunidade convergiu em uma implementação mais amplamente adotada**, então o esforço foi redirecionado. Comparação medida em 2026-10-05:
-
-| | pacote | downloads semanais |
-|---|---|---|
-| **este pacote** | `dsh-defend` | 937 |
-| implementação mais amplamente adotada | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
-
-👉 **Para trabalho novo, `cc-safety-net` é a escolha principal para o gate de comandos destrutivos.** Este pacote continua sendo o detector mais amplo, mas está congelado e não receberá novos recursos. As instalações existentes continuam funcionando sem alterações.
-
-*Evidência completa: `dsh-plugin-supersession-review-20261005.md`. Texto completo na seção **Maintenance status: 🧊 FROZEN** de [README.md](README.md).*
+**Manutenção.** A compatibilidade acompanha as linhas de release do DSH; um recurso é aceito quando pode ser aplicado deterministicamente em um ponto de intercepção oficial e reconstruído a partir da auditoria. Instalações existentes continuam funcionando; nada foi removido.
 
 ## ⭐ 如果它帮到了你
 
@@ -83,39 +78,57 @@ Este plugin faz parte da [família de plugins DSH](https://github.com/PerryLink)
 
 *English:* part of a 99 plugin family for DeepSeek Harness. If it is useful, **a star helps the next person find it** — nothing is gated behind it.
 
-## Comparison
+## Benchmark
 
-![Gráfico comparativo medido do dsh-defend](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
+![benchmark red-team do dsh-defend: F1 por categoria](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
 
-105 samples (75 positive / 30 negative) · from benchmark/RESULTS.md in this repo
+105 samples (75 positive / 30 negative) · current scanner: 1.000 F1 per category · from benchmark/RESULTS.md
 
 ## Compatibilidade
 
 | Superfície | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verificado em 2026-12-12; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-12 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
-| Node | `^22.19.0 \|\| >=24.0.0` |
-| Plataformas | Todas (somente host; sem código nativo, sem rede). A guarda de exclusão destrutiva mantém a semântica de unidade/montagem do Windows e também resolve caminhos absolutos e relativos ao workspace no POSIX (dentro do workspace permitidos, fora/protegidos recusados, globs/variáveis desconhecidas recusados) |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verificado em 2026-12-16; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-16 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
+| Node | `^22.19.0 \|\| >=24.9.0` |
+| Plataformas | Todas (somente host; sem código nativo, sem rede). A guarda de exclusão destrutiva exige destinos absolutos explícitos dentro do diretório de trabalho vivo (apenas em hosts antigos cai para o header da sessão), recusa hosts de execução não locais e mantém a semântica de unidade/montagem do Windows. O contexto de system prompt/descrições de ferramentas é somente auditoria por padrão |
 | Modelo | Qualquer (a detecção ocorre antes de o conteúdo chegar ao modelo) |
 
 ## O que você ganha
 
 O `dsh-defend` coloca duas camadas independentes diante do agente:
 
-1. **Guarda de exclusão destrutiva** — a forma executável da lição do postmortem 8·14/8·16. Em `tools/pre-execute`, comandos de shell que apagam recursivamente são recusados a menos que **cada** alvo seja um caminho absoluto explícito dentro do workspace da sessão e fora dos prefixos protegidos (configuração do home, `.dsh`/`.claude`, diretórios do sistema). Marcadores de dry-run (`-WhatIf`, `--dry-run`, `git clean -n`) passam, porque são exatamente a verificação que a lição exige.
-2. **Camada de detecção** — portada de quatro ativos upstream (todos Apache-2.0, veja THIRD_PARTY_NOTICES.md): 25 regras do Prompt-Injection-Payloads, 25 padrões do Jailbreak-Detector por um autômato Aho-Corasick em TypeScript puro, 12 gramáticas de segredos do Secret-Key-Leaker-Detect mais as referências públicas dos emissores, e o Prompt-Attack-Dataset mantido literalmente como referência de regressão.
+1. **Guarda de exclusão destrutiva** — a forma executável da lição do postmortem 8·14/8·16. Em `tools/pre-execute`, exclusões recursivas (PowerShell `-Recurse`, POSIX `rm -rfv`, `ri`, cmd `/s`) são recusadas a menos que **cada** alvo seja um caminho absoluto explícito dentro do diretório de trabalho vivo e fora dos prefixos protegidos (configuração do home, `.dsh`/`.claude`, diretórios do sistema). Caminhos relativos são recusados porque um `cd`/`workdir` pode redirecioná-los; um host de execução não local (por exemplo SSH) falha fechado. Quando `action` é `deny`, o nível block configurado também é aplicado monotonicamente via `tools.guard`, de modo que um listener anterior do waterfall não consiga ignorá-lo; os marcadores de dry-run continuam passando.
+2. **Camada de detecção** — 72 regras determinísticas: 25 regras do Prompt-Injection-Payloads, 25 padrões do Jailbreak-Detector (Aho-Corasick em TypeScript puro), 22 gramáticas de segredos do Secret-Key-Leaker-Detect e as referências públicas dos emissores, mais o benchmark de regressão Prompt-Attack-Dataset. A normalização remove caracteres de largura zero e dobra confusáveis cirílicos/griegos antes da comparação. A varredura cobre mensagens visíveis ao modelo (incluindo runtime context e nomes de anexos), todas as folhas de texto dos argumentos de ferramentas, valores estruturados/PTC, resultados de ferramentas e transformações finais a jusante, seções do system prompt e descrições atuais de ferramentas.
 
-Três pontos de interceptação, um modelo de decisão:
+Superfícies e decisões:
 
-| Ponto | Conteúdo escaneado | Decisão |
+| Ponto de interceptação | Conteúdo escaneado | Decisão |
 |---|---|---|
-| `agent/pre-step` | mensagens de entrada | allow → `next()`; ask → aprovação; block → rejeitar o passo |
-| `tools/pre-execute` | argumentos de ferramentas | allow → `next()`; ask → aprovação; block → deny |
-| `tools/post-execute` | resultados de ferramentas | allow → `next()`; ask → aprovação; block → feedback corretivo |
+| `agent/pre-step` | mensagens finais, incluindo runtime context adicionados a jusante | allow → `next()`; ask → aprovação; block → rejeitar o passo |
+| `tools/pre-execute` | todas as folhas de texto dos argumentos | allow → `next()`; ask → aprovação; block → deny |
+| `tools/post-execute` | resultado do dispatch e decisão final, com content/value/contextos adicionais | allow → `next()`; ask → aprovação; block → feedback corretivo |
+| `system-prompt/assemble` + inventário de ferramentas do pre-step | seções do system prompt e descrições de ferramentas (incluindo esquema de parâmetros) | `contextAction` (padrão `allow`: somente auditoria) |
+| `tools.guard` | retaguarda do nível block | deny monotônico |
+| `session/event` | saída do assistant já publicada | observação somente auditoria (`scanModelOutput`) |
+| `ctx.defend` | serviço de varredura reutilizável | registro de scanners externos síncronos |
 
-Padrões: `ask` para cada família, `block` para segredos **critical** (a semântica de interrupção imediata do upstream). Sem respondedor de aprovação = falha fechada. Todo repasse chama `next()` — plugins de política a jusante nunca são curto-circuitados.
+Por padrão: `ask` por família, `block` para segredos **critical**, contexto somente auditoria (`contextAction: allow`). Sem respondedor de aprovação = falha fechada. Caminhos clean/allow delegam a `next()`; block/ask reivindicam o waterfall deliberadamente. `ask` continua cooperativo; níveis configurados como block são monotônicos via `tools.guard`. `agent/pre-step` varre a decisão final depois de `next()`, cobrindo os runtime context adicionados a jusante.
+
+```text
+mensagem de entrada ── agent/pre-step ── varrer mensagens finais ── limpo → next()/enter
+argumentos de ferramenta ── tools/pre-execute ── varrer ── allow → next()
+resultados de ferramenta ── tools/post-execute ── varrer bruto + final ── block → feedback
+system prompt / descrições ── varredura de contexto (somente auditoria por padrão)
+                                  │
+                                  └─ auditoria plugin:dsh-defend/detection
+                                     (id de regra, família, severidade, decisão — nunca o texto coincidente)
+```
 
 ## Início rápido
+
+![dsh-defend: tour animado de terminal](docs/assets/dsh-defend-demo.gif)
+
+*Tour animado de terminal pela instalação, `/defend` e o benchmark red-team.*
 
 ```sh
 dsh plugin --profile web add github:PerryLink/dsh-defend
@@ -138,7 +151,7 @@ São os pontos de entrada reais; instale e chame um.
 
 #### Exemplo detalhado
 
-**Comando**
+**Ferramenta**
 
 ~~~sh
 defend_report
@@ -153,10 +166,10 @@ defend_report
 **Saída**
 
 ~~~text
-dsh-defend: 0 recorded detection(s), 0 blocked, 0 asked.
+dsh-defend: 0 recorded detection(s) — 0 blocked, 0 asked, 0 allowed/audit-only.
 ~~~
 
-*Observado em `tests/lifecycle.spec.ts:91-126 (canonical empty value at :110-117); src/index.ts:772-775`*
+*Observado no teste "tool three interfaces" de `tests/lifecycle.spec.ts` e na entrada compilada.*
 
 #### Ramo de falha
 
@@ -172,7 +185,7 @@ Remove-Item -Recurse
 {"kind":"deny","reason":"blocked dangerous recursive delete command (Remove-Item -Recurse): no explicit target path was printed. Dry-run first (Remove-Item -WhatIf / git clean -n / list the directory), verify each target one by one, then retry with an explicit absolute path"}
 ~~~
 
-*Observado em `plugins/dsh-defend/src/index.ts:376-379; plugins/dsh-defend/tests/destructive-delete.spec.ts:68-71; verified via plugins/dsh-defend/lib/index.js`*
+*Coberto por `tests/destructive-delete.spec.ts` e `tests/guard-hook.spec.ts`.*
 
 #### Exemplos breves
 
@@ -186,15 +199,19 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 |---|---|---|
 | `enabled` | `true` | Interruptor mestre das duas camadas |
 | `action` | `deny` | Ação da guarda de exclusão destrutiva (`deny` / `ask`) |
-| `toolNames` | `['bash','persistent-bash','terminal-bash']` | Ferramentas cujos argumentos a guarda revisa |
+| `toolNames` | `['bash','pwsh','persistent-bash','terminal-bash']` | Ferramentas cujos argumentos a guarda revisa |
 | `detection.enabled` | `true` | Interruptor da camada de detecção |
-| `detection.maxScanChars` | `160000` | Limite de escaneamento por varredura; acima do limite o texto é truncado e o nível de ação de injeção decide ask/block em vez de deixar passar silenciosamente |
-| `detection.normalizeUnicode` | `true` | Normalizar NFKC o texto antes de escanear (bloqueia o bypass de Unicode lookalike) |
+| `detection.maxScanChars` | `160000` | Limite de escaneamento por varredura; acima do limite o texto é truncado e a cauda não coberta segue a ação configurada mais estrita |
+| `detection.normalizeUnicode` | `true` | Normalizar o texto antes de escanear: NFKC, remoção de caracteres de largura zero e dobra de confusáveis |
 | `detection.secretMinEntropy` | `3.0` | Entropia de Shannon mínima (bits/caractere) para admitir um acerto de segredo; `0` desativa |
 | `detection.injectionAction` | `ask` | Família injeção: `allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | Família jailbreak: `allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | Família segredos: `allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | Segredos critical sempre bloqueiam, independente de `secretAction` |
+| `detection.scanContexts` | `true` | Varre seções do system prompt e descrições atuais de ferramentas (incluindo o esquema de parâmetros) |
+| `detection.contextAction` | `allow` | Ação para essas superfícies de contexto: `allow` (somente auditoria) / `ask` / `block` |
+| `detection.scanModelOutput` | `true` | Auditar a saída do assistant já comprometida (apenas observação, nunca bloqueia) |
+| `detection.ruleActions` | `{}` | Sobrescrita por id de regra da ação de família, por exemplo `{ "ii-001": "block" }` |
 | `detection.audit` | `true` | Gravar registros de auditoria de sessão `plugin:dsh-defend/detection` (0.2.3+) |
 | `detection.allowUnmarkedAudit` | `false` | Apenas hosts legados `0.1.x` / `0.2.0`–`0.2.2`: continuar gravando a auditoria antiga `defend/detection` sem API de marcação, aceitando o risco de sessões irrecuperáveis. 0.2.3+ usa registros de plugin automaticamente |
 | `detection.maxReportEntries` | `200` | Limite do buffer circular em memória |
@@ -205,72 +222,74 @@ Todos os ajustes são campos `Config` do Schemastery (alteráveis pelo cordis.ym
 
 | Superfície | Tipo | Notas |
 |---|---|---|
-| `defend_report` | ferramenta | Totais (registrados/bloqueados/perguntados), contagens por família e as 20 correspondências mais recentes — nunca texto coincidente |
-| `/defend` | comando | O mesmo resumo em texto |
-| `agent/pre-step` | listener | Escaneamento de mensagens de entrada (enter/reject) |
-| `tools/pre-execute` | listener | Escaneamento de argumentos (deny/ask) + a guarda de exclusão destrutiva |
-| `tools/post-execute` | listener | Escaneamento de resultados (feedback de bloqueio) |
+| `defend_report` | ferramenta | Totais (registrados/bloqueados/com aprovação/permitidos), contagem por família e as 20 correspondências mais recentes — nunca o texto correspondente |
+| `/defend` | comando | O mesmo resumo em texto; `/defend doctor` informa o pacote de regras, o peer do host, a guarda, a auditoria e as configurações de contexto |
+| `ctx.defend` | serviço | `scan(text)`, `registerScanner({ id, scan })`, `rulePackVersion`, `scannerIds` |
+| `agent/pre-step` | listener | Mensagens finais (incluindo runtime context) e descrições atuais de ferramentas |
+| `tools/pre-execute` | listener | Todas as folhas de texto dos argumentos (deny/ask) + a guarda de exclusão destrutiva |
+| `tools/post-execute` | listener | Resultado do dispatch e decisão final a jusante (feedback de bloqueio) |
+| `system-prompt/assemble` | listener | Seções do system prompt (padrão: somente auditoria) |
+| `session/event` | observador | Saída do assistant já publicada (somente auditoria, `enforced: false`) |
+| `tools.guard` | guarda | Deny monotônico para os níveis block configurados de exclusão e detecção |
+
+O scanner puro também é publicado como subcaminho `dsh-defend/detect` (`buildScanner`, `normalizeForScan`, `detectOverride`, `RULE_PACK_VERSION` e os arrays de regras); `ctx.defend` é o serviço em tempo de execução do mesmo scanner.
 
 ## Permissões e dados
 
-- **Permissões**: decisões `ask` seguem a costura oficial de aprovação; nada é reimplementado ou contornado. O plugin declara `session:append` e `network:none` no seu manifesto de workshop.
-- **Dados**: nada é gravado em disco; o buffer circular do relatório vive em memória e é limitado. Sem requisições de rede, sem subprocessos.
-- **Registro de sessão**: registros `plugin:dsh-defend/detection` carregam id da regra, família, categoria, severidade, tipo de segredo, decisão e fatos do escaneamento — texto coincidente nunca chega ao registro, e correspondências de segredos são somente-tipo por construção.
+- **Permissões**: as decisões ask usam o seam oficial de aprovação; nada é reimplementado ou contornado. O manifesto workshop declara `session:append`, `session:read`, `tools:observe` e `network:none`. O plugin oferece um serviço em processo, `ctx.defend`, e não solicita autoridade extra de sandbox ou rede.
+- **Dados**: este plugin não persiste arquivos; o buffer circular do relatório é em memória e limitado. Não faz requisições de rede nem inicia subprocessos. `ctx.defend` é um serviço em processo; scanners síncronos registrados por outros plugins rodam no processo host e ficam fora da fronteira de confiança deste plugin.
+- **Registro de sessão**: os registros `plugin:dsh-defend/detection` carregam id de regra, família, categoria, severidade, tipo de segredo, decisão e fatos da varredura — o texto correspondente nunca chega ao log, e correspondências de segredo são apenas de tipo por construção. A observação de saída do modelo carrega `enforced: false` porque a saída já estava publicada.
 
 ## Limites de segurança
 
-- **Detecção, não execução.** A guarda e a camada de detecção apenas produzem decisões deny/ask/block nas costuras oficiais; o sandbox e os sistemas de aprovação continuam sendo a autoridade de execução.
-- **Falha fechada.** Sem respondedor de aprovação, sem sessão ou sem superfície de serviços, degrada para a decisão mais estrita — nunca para o repasse silencioso.
-- **Nenhum conteúdo sai do processo.** O escaneamento é local; eventos de auditoria são sanitizados; segredos nunca são registrados, exibidos ou reportados.
-- **Trabalho limitado.** Limites de escaneamento (`detection.maxScanChars`, padrão 160000), uma correspondência por regra e cotas do buffer circular impedem que entradas hostis consumam recursos sem limite; **uma entrada acima do limite nunca passa em silêncio** — a cauda não escaneada segue o nível de ação de injeção (ask/block).
+- **Detecção, não execução.** A guarda e a camada de detecção apenas produzem decisões deny/ask/block em seams oficiais; o sandbox e o sistema de aprovação continuam sendo as autoridades de execução.
+- **Falha fechada para decisões.** A ausência de respondedor ou de serviço de aprovação faz as decisões ask falharem fechadas; nenhum block configurado é rebaixado para allow. O contexto somente auditoria (`contextAction: allow`) é o padrão deliberado, não uma rota de falha.
+- **Bloqueios monotônicos de chamadas, asks cooperativos.** Os níveis block configurados para chamadas de ferramentas (deny de exclusão e regras de detecção do pre-execute) são verificados novamente via `tools.guard`, então um listener anterior do waterfall não consegue ignorá-los. As decisões ask continuam cooperativas: só podem perguntar se a cadeia ainda as alcança.
+- **Nenhum conteúdo sai do processo.** A varredura é local; os eventos de auditoria são sanitizados; segredos nunca entram em logs, exibição ou relatórios. A saída do modelo é varrida apenas após o commit e nunca é bloqueada.
+- **Trabalho limitado.** Um limite de varredura (`detection.maxScanChars`, padrão 160000), uma correspondência por regra e cotas do buffer circular impedem que entradas hostis consumam recursos sem limite; **a cauda não coberta nunca passa silenciosamente** — segue a ação configurada mais estrita (família/regra, ou `contextAction` em superfícies de contexto).
 
 ## Limitações conhecidas
 
-- **Lacunas de detecção.** A biblioteca de regras cobre os vocabulários portados e suas variantes tolerantes; frases novas, codificações Unicode lookalike (a normalização NFKC está como trabalho futuro) e ataques multi-passo podem escapar. A referência fixa o piso medido (27/28 no dataset upstream) para que regressões fiquem visíveis.
-- **Sem veredictos no nível do modelo.** O `dsh-defend` é determinístico; nunca chama um modelo e não julga intenção nova.
-- **A rejeição de mensagens é silenciosa.** O reject de `agent/pre-step` não leva razão ao modelo (a costura não tem campo de razão); o evento de auditoria registra os fatos da regra.
-- **Auditoria de sessão e o marcador `ignorable`.** Desde a 0.4.2, a auditoria em hosts `0.2.3+` é gravada como o registro de plugin `plugin:dsh-defend/detection`: o `appendPluginRecord` do host estampa `ignorable: true` na confirmação, então leitores estritos ignoram o registro desconhecido em vez de recusar o log (reverificado em 2026-12-09 contra `0.2.3-alpha.4`: o registro carrega o marcador e `checkSessionLog` reconstrói o log). O `Session.append` nessas linhas continua descartando o pacote de opções, então o caminho antigo `defend/detection` não é mais a gravação padrão; `0.1.x` e `0.2.0`–`0.2.2` não têm API de marcação e continuam desabilitados fail-closed antes do primeiro append, a menos que `detection.allowUnmarkedAudit: true` aceite o risco. **Nota de migração:** eventos `defend/detection` gravados antes da 0.4.2 mantêm o tipo antigo e nunca são reescritos, e builds novas não gravam mais esse tipo. Veja [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
+- **Lacunas de detecção.** A biblioteca de regras é determinística e limitada por vocabulário/matchers; frases novas, codificações não vistas e ataques multi-passo podem escapar. NFKC, remoção de largura zero e dobra de confusáveis já estão implementados, mas novos formatos de token ainda precisam de regras. O benchmark fixa o fixture upstream em 27/28 e hoje marca 1.000 nas suas 105 amostras em distribuição; nenhum dos dois é garantia semântica.
+- **Sem veredictos de modelo.** O `dsh-defend` é determinístico; nunca chama um modelo e não consegue julgar intenção nova.
+- **A rejeição de mensagem é silenciosa.** O reject de `agent/pre-step` não leva motivo ao modelo (o seam não tem campo de motivo); o evento de auditoria registra os fatos da regra.
+- **O contexto é somente auditoria por padrão.** Achados em system prompt/descrições são registrados mas não aplicados, a menos que `contextAction` seja `ask` ou `block`. As descrições de ferramentas são lidas do inventário atual em cada pre-step e cacheadas por hash de conteúdo.
+- **A saída do modelo é somente auditoria.** É observada após o commit; o evento registra `enforced: false`. Não há redação nem bloqueio da saída do modelo.
+- **Imagens, OCR, áudio e cargas binárias não são escaneados.** Apenas campos de texto e nomes de anexos são coletados.
+- **Escopo da guarda monotônica.** Só o nível block de chamadas de ferramentas do pre-execute é respaldado por `tools.guard`; os blocks de `agent/pre-step` e `tools/post-execute` continuam sendo decisões cooperativas do waterfall. Um listener anterior que retorna sem chamar `next()` pode ignorá-los.
+- **Scanners externos são síncronos e em processo.** Não há hook assíncrono nem de ML; esses classificadores precisam ser adicionados em outra camada. Um scanner que falha ou uma correspondência malformada é registrado e ignorado; a varredura integrada continua.
+- **Auditoria de sessão e marcador `ignorable`.** Desde 0.4.2, em hosts `0.2.3+` a auditoria é gravada como registro de plugin `plugin:dsh-defend/detection`, que carrega `ignorable: true` por construção; hosts `0.1.x` e `0.2.0`–`0.2.2` não conseguem marcá-la e mantêm a auditoria desabilitada fail-closed, a menos que `detection.allowUnmarkedAudit: true`. Veja [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
 
 ## Desenvolvimento
 
 ```sh
-pnpm install        # node ^22.19 || >=24
-pnpm run typecheck  # tsc: src + tests contra o checkout local do harness
-pnpm run typecheck:ci  # tsc contra os tipos publicados 0.1.7-rc.2 (sem paths)
-pnpm test           # vitest: 112 testes, 10 suítes (inclui a referência de detecção e a checagem do inventário de regras)
-pnpm run build      # bundle tsdown + declarações tsc (lib/)
-pnpm run verify:self-contained  # especificações de dependências resolvem pelo registry
-pnpm run verify:artifacts       # face ESM construída + arquivos publicados presentes
+pnpm install        # node ^22.19 || >=24.9
+pnpm run lint
+pnpm run typecheck  # tsc: src + tests contra os peers instalados 0.3.0-rc.3
+pnpm run typecheck:ci  # tsc contra os tipos publicados 0.3.0-rc.3 (sem paths)
+pnpm test           # vitest: 156 testes, 11 suítes (6 casos Windows-only ignorados no POSIX)
+pnpm run build      # tsdown bundle + declarações tsc (lib/)
+pnpm run verify:self-contained  # as dependências resolvem do registry
+pnpm run verify:artifacts       # face ESM compilada + arquivos de publicação
+pnpm run check:readmes          # porta de sincronia dos cinco READMEs
 pnpm pack           # o tarball publicado
 ```
 
 ### Benchmark
 
-![dsh-defend: execução real de terminal](docs/assets/dsh-defend-demo.gif)
-
-*Repetição animada de uma execução real registrada neste repositório.*
-
 O benchmark red-team (P/R/F1 por categoria em 105 amostras, mais o piso 27/28 do fixture) está em [`benchmark/RESULTS.md`](benchmark/RESULTS.md); regenere-o com `node --experimental-strip-types benchmark/run.mjs` (zero dependências novas, sem build).
 
 ## Interoperabilidade com outros plugins do DSH
 
-Verificado contra **DSH `0.3.0-rc.1`** (o runtime para o qual este README é publicado) e o conjunto de plugins com mais estrelas pesquisado em 2026-10-05.
+Este plugin registra listeners, uma guarda, uma ferramenta, um comando e um serviço; não registra slots de cliente, rotas HTTP nem sobrescritas de patch, e não altera protótipos, não reescreve `process.env` nem substitui o dispatcher global de fetch. A superfície compartilhada exata é:
 
-Este plugin **não interfere** em outros plugins, incluindo os de mais estrelas:
+- **Nomes de ferramenta e comando.** Registra uma ferramenta sem namespace, `defend_report`, e um comando sem namespace, `defend`. São nomes públicos intencionais; nenhuma colisão foi observada no ecossistema de plugins DSH, mas é uma escolha de compatibilidade, não uma garantia de namespace.
+- **Chave de serviço.** Fornece exatamente uma chave de serviço, `ctx.defend`, como contrato público deliberado. Uma colisão do serviço `defend` com outro plugin é possível e deve ser tratada como conflito de configuração do host.
+- **Sem colisão de slot.** Não registra nenhum slot key de cliente.
+- **Sem colisão de rota HTTP.** Não registra nenhum prefixo de `webServer`.
+- **Sem colisão de camada de patch.** O patch do bundle apenas `insert`a sua própria linha; nunca sobrescreve a `config` de uma linha integrada.
 
-- **Sem colisão de nome de ferramenta.** Todas as ferramentas têm namespace; nenhuma ocupa um nome puro já pertencente a uma ferramenta embutida ou a outro plugin.
-- **Sem colisão de chave de serviço.** Não fornece nenhuma chave de serviço, portanto não pode colidir em uma.
-- **Sem colisão de slot.** Não registra nenhuma chave de slot de cliente, então não disputa um assento `shadows-shipped-ui`.
-- **Sem colisão de rota HTTP.** Não registra nenhum prefixo `webServer`.
-- **Sem colisão na camada de patch.** O patch do bundle apenas faz `insert` da própria linha; nunca sobrescreve o `config` de uma linha embutida.
-- **Sem mutação global.** Não altera protótipos, não reescreve `process.env` nem substitui o dispatcher global de fetch.
-
-**Listeners de eventos compartilhados não interferem por construção.** Observa os eventos sensíveis à ordem `agent/pre-step`, `tools/post-execute`, `tools/pre-execute` com `ctx.on()` — o registro de difusão do Cordis, onde cada listener executa e nenhum pode privar outro do turno. **Todos os listeners aqui delegam via `next()`**, então a cadeia nunca é curto-circuitada:
-  - `agent/pre-step` — also used by `dsh-routing-suite` (7000★, 7 listeners), `modlens` (4122★), `dsh-purge` (3317★), `dsh-agent-teams` (1923★), `dsh-context` (1849★).
-  - `tools/post-execute` — also used by `cc-safety-net` (1576★).
-  - `tools/pre-execute` — also used by `cc-safety-net` (1576★).
-
-Evidência estática: `dsh-plugin-doctor` K10–K13 retornam `pass` em todas as verificações deste repositório.
+**Listeners compartilhados seguem a semântica de eventos do Cordis, não uma garantia de difusão.** Registra listeners waterfall em `agent/pre-step`, `tools/pre-execute`, `tools/post-execute` e `system-prompt/assemble`, um observador em `session/event` e um respaldo `tools.guard`. Listeners waterfall rodam em ordem e um listener posterior pode ser pulado quando um anterior reivindica a decisão; rotas clean/allow delegam por `next()`, enquanto block/ask param a cadeia deliberadamente. Níveis block configurados para chamadas de ferramentas também são aplicados monotonicamente via `tools.guard`; decisões ask continuam cooperativas. O plugin não assume que outros listeners rodaram. Esses seams são compartilhados com outros plugins de política (por exemplo `dsh-routing-suite`, `modlens`, `dsh-purge`, `dsh-agent-teams`, `dsh-context` e `cc-safety-net`), e uma decisão block deve vencer para aquela chamada.
 
 ## Topics
 
@@ -310,7 +329,7 @@ Este projeto faz parte da família de plugins do DeepSeek Harness da [PerryLink]
 | **[dsh-contract-stance](https://github.com/PerryLink/dsh-contract-stance)** |  |
 | **[dsh-customs-doc-check](https://github.com/PerryLink/dsh-customs-doc-check)** |  |
 | **[dsh-data-quality](https://github.com/PerryLink/dsh-data-quality)** |  |
-| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🧊 CONGELADO — ver o README do repositório |
+| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🟢 Ativo — ver o README do repositório |
 | **[dsh-demurrage-ledger](https://github.com/PerryLink/dsh-demurrage-ledger)** |  |
 | **[dsh-dida](https://github.com/PerryLink/dsh-dida)** |  |
 | **[dsh-doublecheck](https://github.com/PerryLink/dsh-doublecheck)** |  |

@@ -31,4 +31,4 @@ rmSync(new URL('../lib', import.meta.url), { recursive: true, force: true })
 // the tsc-emitted declaration tree if tsc ran before it.
 run(binOf('tsdown', 'tsdown'), [])
 run(binOf('typescript', 'tsc'), ['-p', 'tsconfig.json'])
-console.log('build complete: lib/types + lib/index.js')
+console.log('build complete: lib/types + lib/index.js + lib/detect.js')

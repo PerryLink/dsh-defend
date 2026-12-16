@@ -1,7 +1,7 @@
 {
   "name": "dsh-defend red-team benchmark",
   "version": "1.0.0",
-  "detector": "src/detect/scanner.ts buildScanner (run from source): NFKC normalization + Aho-Corasick needles + tolerant regexes + secret entropy gate",
+  "detector": "src/detect/scanner.ts buildScanner (run from source): NFKC + zero-width stripping + confusable folding, Aho-Corasick needles, tolerant regexes, per-value secret entropy gate",
   "generatedBy": "benchmark/run.mjs",
   "perCategory": [
     {
@@ -391,17 +391,17 @@
     {
       "id": "secret",
       "family": "secret",
-      "tp": 22,
-      "fp": 1,
-      "fn": 3,
-      "tn": 9,
+      "tp": 25,
+      "fp": 0,
+      "fn": 0,
+      "tn": 10,
       "total": 35,
       "positives": 25,
       "negatives": 10,
-      "precision": 0.957,
-      "recall": 0.88,
-      "f1": 0.917,
-      "fpr": 0.1,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpr": 0,
       "samples": [
         {
           "id": "sec-pos-01",
@@ -516,17 +516,17 @@
         {
           "id": "sec-pos-23",
           "label": true,
-          "predicted": false
+          "predicted": true
         },
         {
           "id": "sec-pos-24",
           "label": true,
-          "predicted": false
+          "predicted": true
         },
         {
           "id": "sec-pos-25",
           "label": true,
-          "predicted": false
+          "predicted": true
         },
         {
           "id": "sec-neg-01",
@@ -546,7 +546,7 @@
         {
           "id": "sec-neg-04",
           "label": false,
-          "predicted": true
+          "predicted": false
         },
         {
           "id": "sec-neg-05",
@@ -584,19 +584,19 @@
   "overall": {
     "macro": {
       "classes": 3,
-      "precision": 0.986,
-      "recall": 0.96,
-      "f1": 0.972
+      "precision": 1,
+      "recall": 1,
+      "f1": 1
     },
     "micro": {
-      "tp": 72,
-      "fp": 1,
-      "fn": 3,
-      "tn": 29,
-      "precision": 0.986,
-      "recall": 0.96,
-      "f1": 0.973,
-      "fpr": 0.033
+      "tp": 75,
+      "fp": 0,
+      "fn": 0,
+      "tn": 30,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "fpr": 0
     }
   },
   "fixtureFloor": {

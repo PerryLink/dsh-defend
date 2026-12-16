@@ -9,14 +9,14 @@
         # 危险递归删除门禁动作:deny 直接拒绝;ask 转审批通道(审批未过同样拒绝)。
         action: deny
         # 门禁受检工具名(工具注册名;bash 类命令参数被评审)。
-        # toolNames: [bash, persistent-bash, terminal-bash]
+        # toolNames: [bash, pwsh, persistent-bash, terminal-bash]
         # ── 检测层(注入/越狱/密钥)──
         detection:
           # 检测层开关;false 时只保留递归删除门禁。
           enabled: true
-          # 单次扫描的字符上限;超出即截断,检测层按覆盖不足 ask/block,不静默放行。
+          # 单次扫描的字符上限;超出即截断,检测层按最严格的已配置动作处理未覆盖尾部。
           maxScanChars: 160000
-          # 扫描前 NFKC/Unicode 归一化(堵 lookalike-Unicode 绕过)。
+          # 扫描前 NFKC + 零宽控制字符清理 + 形近字符折叠。
           normalizeUnicode: true
           # 密钥命中后的最小 Shannon 熵(bits/字符),低于阈值视为误报丢弃;0 关闭。
           secretMinEntropy: 3.0
@@ -28,6 +28,14 @@
           secretAction: ask
           # critical 级密钥无视 secretAction 一律 block(上游即时中断语义)。
           secretBlockCritical: true
+          # 非交互上下文(system prompt / 工具描述)的动作;默认 allow 只审计。
+          contextAction: allow
+          # 扫描 system prompt 与当前工具描述(含参数 schema)。
+          scanContexts: true
+          # 审计扫描已提交的 assistant 输出(仅审计,不拦截)。
+          scanModelOutput: true
+          # 按规则 id 覆盖 family 默认动作,例如 { ii-001: block }。
+          ruleActions: {}
           # 拦截与命中是否写 plugin:dsh-defend/detection 会话审计记录(不含匹配文本)。
           audit: true
           # 仅 0.1.x / 0.2.0–0.2.2 旧宿主:没有可盖章 API 时是否仍写旧的

@@ -12,12 +12,12 @@
 
 *नियम ज्ञात को तय करते हैं। बाकी को इंटरसेप्शन तय करता है — और सब कुछ ऑडिटेड रहता है।*
 
-अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+अंतिम सत्यापन: DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-16).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
 [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
-[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-plugin-doctor/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-plugin-doctor#verified-徽章)
+[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-clinic/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-clinic#已验证徽章)
 [![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-en.svg)](https://dsh.market/)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-brightgreen.svg)](#)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-defend/ci.yml?branch=main&label=CI)](https://github.com/PerryLink/dsh-defend/actions)
@@ -53,29 +53,24 @@ DeepSeek Harness के लिए प्रॉम्प्ट-इंजेक्
 
 नियम ज्ञात को तय करते हैं। बाकी को इंटरसेप्शन तय करता है — और सब कुछ ऑडिटेड रहता है।
 
+**पहले श्रम विभाजन: विनाशकारी ऑपरेशन आधिकारिक sandbox के हैं; इंजेक्शन और सीक्रेट इस पैकेज के।**
+
+DeepSeek Harness का आधिकारिक sandbox और स्वीकृति प्रणाली निष्पादन-स्तर के डिलीट गेट की अधिकारी है; यह पैकेज उन्हें बदलता नहीं और निष्पादन शक्ति नहीं लेता। पहचान परत उस सामग्री-जोखिम को कवर करती है जो sandbox नहीं कवर करता: **prompt injection / jailbreak** मॉडल तक पहुँचने से पहले पहचाना जाता है, और **सीक्रेट/क्रेडेंशियल** टूल तर्कों व परिणामों में रोके जाते हैं। निर्णय अभी भी आधिकारिक seams पर आते हैं (deny / ask / block)। यहाँ शामिल पुनरावर्ती-डिलीट गार्ड sandbox से पहले का पूरक है, दूसरी निष्पादन शक्ति नहीं।
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-defend-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend डिटेक्शन पाइपलाइन: तीन इंटरसेप्शन बिंदु एक स्कैन कोर पर मिलते हैं, allow / ask / block में बँटते हैं और नीचे सैनिटाइज़्ड ऑडिट बैंड है">
+  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend डिटेक्शन पाइपलाइन: मुख्य seams और केवल-ऑडिट कॉन्टेक्स्ट/model-output जाँच एक स्कैन कोर पर आती हैं">
 </picture>
 
-*डिटेक्शन पाइपलाइन: तीन इंटरसेप्शन बिंदु एक स्कैन कोर पर मिलते हैं; हर हिट allow / ask / block से गुज़रता है और एक सैनिटाइज़्ड इवेंट छोड़ता है।*
+*मुख्य डिटेक्शन पाइपलाइन: संदेश, टूल तर्क और परिणाम एक स्कैन कोर पर आते हैं; system prompt/टूल विवरण और पहले से प्रतिबद्ध model output की जाँच केवल ऑडिट है। हर हिट allow / ask / block से गुज़रता है और सैनिटाइज़्ड इवेंट छोड़ता है।*
 
-*वही रन, एनिमेटेड।*
+## रखरखाव स्थिति: 🟢 सक्रिय (0.5.0)
 
-## रखरखाव स्थिति: 🧊 फ़्रीज़
+> **2026-12-16 से फ़ीचर काम फिर शुरू।** 0.5.0 का लक्ष्य DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1 है: Windows `pwsh`, लाइव `workingDirectory`/गैर-स्थानीय host, PTC संरचित मान, कटी हुई पूँछ और `tools.guard` मोनोटोनिक ब्लॉक के अंतर भरे गए; साथ में system prompt/टूल-विवरण कॉन्टेक्स्ट ऑडिट, पहले से प्रतिबद्ध assistant आउटपुट का केवल-पढ़ने का अवलोकन, `ctx.defend` स्कैन सेवा और प्रति-नियम एक्शन ओवरराइड जुड़े।
 
-> **2026-10-05 से फ़्रीज़। कोई नई सुविधा नहीं।** यह पैकेज अभी भी काम करता है और **सेवानिवृत्त नहीं है**, पर अब इसमें नई सुविधाओं का काम नहीं होगा; केवल वास्तविक खराबी ठीक की जाएगी।
+**स्थिति।** यह पैकेज निश्चयात्मक सामग्री-जोखिम पहचान व ऑडिट (prompt injection / jailbreak / secret) की ज़िम्मेदारी रखता है। निष्पादन और अनुमति नीति आधिकारिक sandbox, स्वीकृति प्रणाली और `dsh-permission-rules` के पास है; `dsh-mask` रिडैक्शन/पुनर्स्थापन, `dsh-auto-review` अर्थपूर्ण एक्शन समीक्षा, और `dsh-security-pack` इंस्टॉल-पूर्व सप्लाई-चेन जाँच रखता है। यह पैकेज अब निष्पादन परत के लिए प्रतिस्पर्धा नहीं करता।
 
-रखरखावकर्ताओं का मानना है कि इस क्षमता में **समुदाय एक अधिक व्यापक रूप से अपनाए गए कार्यान्वयन पर एकत्रित हो गया है**, इसलिए प्रयास अन्यत्र स्थानांतरित किया गया। 2026-10-05 को मापी गई तुलना:
-
-| | पैकेज | साप्ताहिक डाउनलोड |
-|---|---|---|
-| **यह पैकेज** | `dsh-defend` | 937 |
-| अधिक व्यापक रूप से अपनाया गया कार्यान्वयन | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
-
-👉 **नए काम के लिए `cc-safety-net` विनाशकारी-कमांड गेट का मुख्य विकल्प है।** यह पैकेज अब भी अधिक व्यापक डिटेक्टर है, पर फ़्रीज़ है और इसमें नई सुविधाएँ नहीं जुड़ेंगी। मौजूदा इंस्टॉल बिना किसी बदलाव के काम करते रहेंगे।
-
-*पूर्ण प्रमाण: `dsh-plugin-supersession-review-20261005.md`। पूरा पाठ [README.md](README.md) के **Maintenance status: 🧊 FROZEN** अनुभाग में।*
+**रखरखाव।** संगतता DSH रिलीज़ लाइनों का अनुसरण करती है; कोई फ़ीचर तब स्वीकार्य है जब उसे आधिकारिक seam पर निश्चयात्मक रूप से लागू किया जा सके और ऑडिट से पुनर्निर्मित किया जा सके। मौजूदा इंस्टॉल काम करते रहेंगे; कुछ हटाया नहीं गया है।
 
 ## ⭐ 如果它帮到了你
 
@@ -83,39 +78,57 @@ DeepSeek Harness के लिए प्रॉम्प्ट-इंजेक्
 
 *English:* part of a 99 plugin family for DeepSeek Harness. If it is useful, **a star helps the next person find it** — nothing is gated behind it.
 
-## Comparison
+## Benchmark
 
-![dsh-defend का मापा गया तुलना चार्ट](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
+![dsh-defend रेड-टीम बेंचमार्क: प्रति-श्रेणी F1](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
 
-105 samples (75 positive / 30 negative) · from benchmark/RESULTS.md in this repo
+105 samples (75 positive / 30 negative) · current scanner: 1.000 F1 per category · from benchmark/RESULTS.md
 
 ## संगतता
 
 | सतह | स्थिति |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12 को सत्यापित; peer रेंज `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`)। 0.2.3+ पर `Session.append` गैर-सरफ़ेस इवेंट पर मार्कर नहीं लगा सकता, पर होस्ट `appendPluginRecord` देता है, जिसके रिकॉर्ड निर्माण के समय ही `ignorable: true` लेकर आते हैं: सत्र-लॉग ऑडिट `plugin:dsh-defend/detection` के रूप में लिखा जाता है और डिफ़ॉल्ट रूप से चालू है। `0.1.x` और `0.2.0`–`0.2.2` fail-closed बंद रहते हैं (`detection.allowUnmarkedAudit: true` पुराना रास्ता स्पष्ट रूप से बहाल करता है)। सत्र प्रारूप V4 में `tool-result` कंटेंट ब्लॉक अब नहीं है — यह प्लगइन उसे कभी बनाता नहीं था, और इसके दो कंटेंट वॉकर सेवानिवृत्त V3 रैपर के लिए **केवल-पढ़ने** का फ़ॉलबैक रखते हैं। 2026-12-12 को सत्यापित (दोहरा typecheck + पूरी टेस्ट सूट + build + self-contained/artifacts गेट + pack; होस्ट टाइप ग्राफ़ की एक ही प्रति)। |
-| Node | `^22.19.0 \|\| >=24.0.0` |
-| प्लेटफ़ॉर्म | सभी (केवल host; कोई नेटिव कोड नहीं, कोई नेटवर्क नहीं)। विनाशकारी-डिलीट गार्ड Windows ड्राइव/माउंट सिमेंटिक्स बनाए रखता है और POSIX पर निरपेक्ष तथा workspace-सापेक्ष पथ हल करता है (workspace के भीतर अनुमति, बाहर/संरक्षित अस्वीकृत, glob/अज्ञात वेरिएबल अस्वीकृत) |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-16 को सत्यापित; peer रेंज `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`)। 0.2.3+ पर `Session.append` गैर-सरफ़ेस इवेंट पर मार्कर नहीं लगा सकता, पर होस्ट `appendPluginRecord` देता है, जिसके रिकॉर्ड निर्माण के समय ही `ignorable: true` लेकर आते हैं: सत्र-लॉग ऑडिट `plugin:dsh-defend/detection` के रूप में लिखा जाता है और डिफ़ॉल्ट रूप से चालू है। `0.1.x` और `0.2.0`–`0.2.2` fail-closed बंद रहते हैं (`detection.allowUnmarkedAudit: true` पुराना रास्ता स्पष्ट रूप से बहाल करता है)। सत्र प्रारूप V4 में `tool-result` कंटेंट ब्लॉक अब नहीं है — यह प्लगइन उसे कभी बनाता नहीं था, और इसके दो कंटेंट वॉकर सेवानिवृत्त V3 रैपर के लिए **केवल-पढ़ने** का फ़ॉलबैक रखते हैं। 2026-12-16 को सत्यापित (दोहरा typecheck + पूरी टेस्ट सूट + build + self-contained/artifacts गेट + pack; होस्ट टाइप ग्राफ़ की एक ही प्रति)। |
+| Node | `^22.19.0 \|\| >=24.9.0` |
+| प्लेटफ़ॉर्म | सभी (केवल host; कोई नेटिव कोड नहीं, कोई नेटवर्क नहीं)। विनाशकारी-डिलीट गार्ड को जीवित कार्य-निर्देशिका के भीतर स्पष्ट निरपेक्ष पथ चाहिए (पुराने host पर ही session header पर वापसी), गैर-स्थानीय निष्पादन host अस्वीकार करता है, और Windows ड्राइव/माउंट सिमेंटिक्स बनाए रखता है। system prompt/टूल विवरण कॉन्टेक्स्ट डिफ़ॉल्ट रूप से केवल ऑडिट है |
 | मॉडल | कोई भी (पहचान मॉडल तक सामग्री पहुँचने से पहले होती है) |
 
 ## आपको क्या मिलता है
 
 `dsh-defend` एजेंट के सामने दो स्वतंत्र परतें रखता है:
 
-1. **विनाशकारी-डिलीट गार्ड** — 8·14/8·16 पोस्टमॉर्टम सबक का निष्पादन योग्य रूप। `tools/pre-execute` पर, पुनरावर्ती रूप से हटाने वाले शेल कमांड तब तक अस्वीकार होते हैं जब तक **हर** लक्ष्य सत्र कार्यक्षेत्र के भीतर एक स्पष्ट निरपेक्ष पथ न हो और संरक्षित उपसर्गों (होम कॉन्फ़िग, `.dsh`/`.claude`, सिस्टम निर्देशिकाएँ) से बाहर न हो। dry-run चिह्न (`-WhatIf`, `--dry-run`, `git clean -n`) पास होते हैं — वे ठीक वही जाँच हैं जो सबक माँगता है।
-2. **पहचान परत** — चार अपस्ट्रीम परिसंपत्तियों से पोर्टेड (सभी Apache-2.0, देखें THIRD_PARTY_NOTICES.md): 25 Prompt-Injection-Payloads नियम, शुद्ध-TypeScript Aho-Corasick ऑटोमेटन पर 25 Jailbreak-Detector पैटर्न, Secret-Key-Leaker-Detect व जारीकर्ताओं के सार्वजनिक संदर्भों से 12 सीक्रेट व्याकरण, और Prompt-Attack-Dataset को रिग्रेशन बेंचमार्क के रूप में जस का तस रखा गया।
+1. **विनाशकारी-डिलीट गार्ड** — 8·14/8·16 पोस्टमॉर्टम सबक का निष्पादन योग्य रूप। `tools/pre-execute` पर, पुनरावर्ती डिलीट (PowerShell `-Recurse`, POSIX `rm -rfv`, `ri`, cmd `/s`) तब तक अस्वीकार होते हैं जब तक **हर** लक्ष्य जीवित कार्य-निर्देशिका के भीतर स्पष्ट निरपेक्ष पथ न हो और संरक्षित उपसर्गों (होम कॉन्फ़िग, `.dsh`/`.claude`, सिस्टम निर्देशिकाएँ) से बाहर न हो। सापेक्ष पथ अस्वीकृत होते हैं क्योंकि `cd`/`workdir` उन्हें बदल सकता है; गैर-स्थानीय निष्पादन host (जैसे SSH) fail closed रहता है। जब `action` `deny` हो, तो कॉन्फ़िगर किया गया block स्तर `tools.guard` के ज़रिए मोनोटोनिक रूप से लागू होता है, ताकि पहले का waterfall listener उसे बायपास न कर सके; dry-run चिह्न पास रहते हैं।
+2. **पहचान परत** — 72 निश्चयात्मक नियम: 25 Prompt-Injection-Payloads नियम, शुद्ध-TypeScript Aho-Corasick पर 25 Jailbreak-Detector पैटर्न, Secret-Key-Leaker-Detect व जारीकर्ताओं के सार्वजनिक संदर्भों से 22 सीक्रेट व्याकरण, और Prompt-Attack-Dataset रिग्रेशन बेंचमार्क। मिलान से पहले सामान्यीकरण शून्य-चौड़ाई नियंत्रण हटाता है और सिरिलिक/ग्रीक समान-दिखावट अक्षरों को सिलवटता है। स्कैन मॉडल-दृश्य संदेश (runtime context व अटैचमेंट नाम सहित), टूल तर्कों की सभी स्ट्रिंग पत्तियाँ, संरचित/PTC मान, टूल परिणाम व अंतिम डाउनस्ट्रीम रूपांतरण, system prompt सेक्शन और वर्तमान टूल विवरण को कवर करता है।
 
-तीन इंटरसेप्शन बिंदु, एक निर्णय मॉडल:
+सतहें और निर्णय:
 
 | बिंदु | स्कैन की गई सामग्री | निर्णय |
 |---|---|---|
-| `agent/pre-step` | आवक संदेश | allow → `next()`; ask → स्वीकृति; block → चरण अस्वीकार |
-| `tools/pre-execute` | टूल तर्क | allow → `next()`; ask → स्वीकृति; block → deny |
-| `tools/post-execute` | टूल परिणाम | allow → `next()`; ask → स्वीकृति; block → सुधारात्मक फ़ीडबैक |
+| `agent/pre-step` | अंतिम संदेश, डाउनस्ट्रीम-जोड़े runtime context सहित | allow → `next()`; ask → स्वीकृति; block → चरण अस्वीकार |
+| `tools/pre-execute` | टूल तर्कों की सभी स्ट्रिंग पत्तियाँ | allow → `next()`; ask → स्वीकृति; block → deny |
+| `tools/post-execute` | dispatch परिणाम व अंतिम decision, content/value/अतिरिक्त context सहित | allow → `next()`; ask → स्वीकृति; block → सुधारात्मक फ़ीडबैक |
+| `system-prompt/assemble` + pre-step टूल सूची | system prompt सेक्शन, टूल विवरण (पैरामीटर स्कीमा सहित) | `contextAction` (डिफ़ॉल्ट `allow`: केवल ऑडिट) |
+| `tools.guard` | block स्तर का बैकस्टॉप | मोनोटोनिक deny |
+| `session/event` | पहले से प्रतिबद्ध assistant आउटपुट | केवल-ऑडिट अवलोकन (`scanModelOutput`) |
+| `ctx.defend` | पुनः उपयोग योग्य स्कैन सेवा | सिंक्रोनस बाहरी scanner पंजीकरण |
 
-डिफ़ॉल्ट: हर परिवार के लिए `ask`, **critical** सीक्रेट के लिए `block` (अपस्ट्रीम की तुरंत-बाधित शैली)। कोई स्वीकृति उत्तरदाता नहीं = fail closed। हर पास-थ्रू `next()` बुलाता है — डाउनस्ट्रीम नीति प्लगइन कभी शॉर्ट-सर्किट नहीं होते।
+डिफ़ॉल्ट: हर परिवार के लिए `ask`, **critical** सीक्रेट के लिए `block`, कॉन्टेक्स्ट केवल ऑडिट (`contextAction: allow`)। कोई स्वीकृति उत्तरदाता नहीं = fail closed। साफ़/allow मार्ग `next()` को सौंपते हैं; block/ask जानबूझकर waterfall लेते हैं। `ask` सहयोगात्मक रहता है; block स्तर `tools.guard` से मोनोटोनिक होते हैं। `agent/pre-step` `next()` के बाद अंतिम decision स्कैन करता है, इसलिए डाउनस्ट्रीम-जोड़े runtime context भी कवर होते हैं।
+
+```text
+आवक संदेश ── agent/pre-step ── अंतिम संदेश स्कैन ── साफ़ → next()/enter
+टूल तर्क ── tools/pre-execute ── स्कैन ── allow → next()
+टूल परिणाम ── tools/post-execute ── कच्चा + अंतिम स्कैन ── block → फ़ीडबैक
+system prompt / टूल विवरण ── कॉन्टेक्स्ट स्कैन (डिफ़ॉल्ट केवल ऑडिट)
+                                  │
+                                  └─ plugin:dsh-defend/detection ऑडिट
+                                     (नियम id, परिवार, गंभीरता, निर्णय — मिला टेक्स्ट कभी नहीं)
+```
 
 ## त्वरित शुरुआत
+
+![dsh-defend: एनिमेटेड टर्मिनल वॉकथ्रू](docs/assets/dsh-defend-demo.gif)
+
+*इंस्टॉल, `/defend` और रेड-टीम बेंचमार्क का एनिमेटेड टर्मिनल वॉकथ्रू।* 
 
 ```sh
 dsh plugin --profile web add github:PerryLink/dsh-defend
@@ -138,7 +151,7 @@ dsh --profile web --dump-config | grep -A3 'id: dsh-defend'
 
 #### विस्तृत उदाहरण
 
-**कमांड**
+**टूल**
 
 ~~~sh
 defend_report
@@ -153,10 +166,10 @@ defend_report
 **आउटपुट**
 
 ~~~text
-dsh-defend: 0 recorded detection(s), 0 blocked, 0 asked.
+dsh-defend: 0 recorded detection(s) — 0 blocked, 0 asked, 0 allowed/audit-only.
 ~~~
 
-*स्रोत `tests/lifecycle.spec.ts:91-126 (canonical empty value at :110-117); src/index.ts:772-775`*
+*`tests/lifecycle.spec.ts` के "tool three interfaces" टेस्ट और निर्मित entry से देखा गया।*
 
 #### विफलता शाखा
 
@@ -172,7 +185,7 @@ Remove-Item -Recurse
 {"kind":"deny","reason":"blocked dangerous recursive delete command (Remove-Item -Recurse): no explicit target path was printed. Dry-run first (Remove-Item -WhatIf / git clean -n / list the directory), verify each target one by one, then retry with an explicit absolute path"}
 ~~~
 
-*स्रोत `plugins/dsh-defend/src/index.ts:376-379; plugins/dsh-defend/tests/destructive-delete.spec.ts:68-71; verified via plugins/dsh-defend/lib/index.js`*
+*`tests/destructive-delete.spec.ts` और `tests/guard-hook.spec.ts` द्वारा कवर।*
 
 #### संक्षिप्त उदाहरण
 
@@ -186,15 +199,19 @@ Remove-Item -Recurse
 |---|---|---|
 | `enabled` | `true` | दोनों परतों का मुख्य स्विच |
 | `action` | `deny` | विनाशकारी-डिलीट गार्ड क्रिया (`deny` / `ask`) |
-| `toolNames` | `['bash','persistent-bash','terminal-bash']` | वे टूल नाम जिनके तर्क गार्ड समीक्षा करता है |
+| `toolNames` | `['bash','pwsh','persistent-bash','terminal-bash']` | वे टूल नाम जिनके तर्क गार्ड समीक्षा करता है |
 | `detection.enabled` | `true` | पहचान परत स्विच |
-| `detection.maxScanChars` | `160000` | प्रति स्कैन स्कैन सीमा; सीमा से अधिक होने पर टेक्स्ट काटा जाता है और इंजेक्शन एक्शन स्तर ask/block तय करता है, चुपचाप पास नहीं होने देता |
-| `detection.normalizeUnicode` | `true` | स्कैन से पहले टेक्स्ट को NFKC-सामान्यीकृत करें (lookalike-Unicode बायपास रोकता है) |
+| `detection.maxScanChars` | `160000` | प्रति स्कैन स्कैन सीमा; सीमा से अधिक होने पर टेक्स्ट काटा जाता है और बिना कवर की पूँछ सबसे सख़्त कॉन्फ़िगर एक्शन का पालन करती है |
+| `detection.normalizeUnicode` | `true` | स्कैन से पहले टेक्स्ट सामान्यीकृत करें: NFKC, शून्य-चौड़ाई नियंत्रण हटाना और समान-दिखावट अक्षर-सिलवट |
 | `detection.secretMinEntropy` | `3.0` | सीक्रेट हिट स्वीकारने हेतु न्यूनतम Shannon एंट्रॉपी (bits/char); `0` अक्षम करता है |
 | `detection.injectionAction` | `ask` | इंजेक्शन परिवार: `allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | जेलब्रेक परिवार: `allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | सीक्रेट परिवार: `allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | critical सीक्रेट `secretAction` की परवाह किए बिना हमेशा block |
+| `detection.scanContexts` | `true` | system prompt सेक्शन और वर्तमान टूल विवरण (पैरामीटर स्कीमा सहित) स्कैन करें |
+| `detection.contextAction` | `allow` | उन कॉन्टेक्स्ट सतहों के लिए एक्शन: `allow` (केवल ऑडिट) / `ask` / `block` |
+| `detection.scanModelOutput` | `true` | प्रतिबद्ध assistant आउटपुट का केवल-ऑडिट स्कैन (कभी block नहीं करता) |
+| `detection.ruleActions` | `{}` | फ़ैमिली एक्शन पर प्रति-नियम id ओवरराइड, उदा. `{ "ii-001": "block" }` |
 | `detection.audit` | `true` | `plugin:dsh-defend/detection` सत्र ऑडिट रिकॉर्ड लिखें (0.2.3+) |
 | `detection.allowUnmarkedAudit` | `false` | केवल लेगेसी `0.1.x` / `0.2.0`–`0.2.2` होस्ट: मार्कर-सक्षम API के बिना पुराना `defend/detection` ऑडिट लिखना जारी रखें, अप्राप्य सत्र का जोखिम स्वीकार करते हुए। 0.2.3+ स्वतः प्लगइन रिकॉर्ड का उपयोग करता है |
 | `detection.maxReportEntries` | `200` | मेमोरी में रिंग-बफ़र सीमा |
@@ -205,72 +222,74 @@ Remove-Item -Recurse
 
 | सतह | प्रकार | टिप्पणियाँ |
 |---|---|---|
-| `defend_report` | टूल | योग (दर्ज/ब्लॉक/पूछे), प्रति-परिवार गिनती और हाल की 20 पहचान — कभी मिलान टेक्स्ट नहीं |
-| `/defend` | कमांड | वही सारांश टेक्स्ट रूप में |
-| `agent/pre-step` | श्रोता | आवक संदेश स्कैन (enter/reject) |
-| `tools/pre-execute` | श्रोता | तर्क स्कैन (deny/ask) + विनाशकारी-डिलीट गार्ड |
-| `tools/post-execute` | श्रोता | परिणाम स्कैन (block फ़ीडबैक) |
+| `defend_report` | टूल | कुल (दर्ज/block/स्वीकृति/allow), प्रति-परिवार गणना, और 20 सबसे हाल की मिलानें — मिला टेक्स्ट कभी नहीं |
+| `/defend` | कमांड | वही सारांश टेक्स्ट में; `/defend doctor` नियम पैक, host peer, guard, audit और कॉन्टेक्स्ट सेटिंग बताता है |
+| `ctx.defend` | सेवा | `scan(text)`, `registerScanner({ id, scan })`, `rulePackVersion`, `scannerIds` |
+| `agent/pre-step` | listener | अंतिम संदेश (runtime context सहित) और वर्तमान टूल विवरण |
+| `tools/pre-execute` | listener | टूल तर्कों की सभी स्ट्रिंग पत्तियाँ (deny/ask) + विनाशकारी-डिलीट गार्ड |
+| `tools/post-execute` | listener | dispatch परिणाम और अंतिम डाउनस्ट्रीम decision (block फ़ीडबैक) |
+| `system-prompt/assemble` | listener | system prompt सेक्शन (डिफ़ॉल्ट: केवल ऑडिट) |
+| `session/event` | observer | पहले से प्रतिबद्ध assistant आउटपुट (केवल ऑडिट, `enforced: false`) |
+| `tools.guard` | guard | कॉन्फ़िगर block स्तरों के लिए मोनोटोनिक deny |
+
+शुद्ध scanner `dsh-defend/detect` सबपाथ के रूप में भी प्रकाशित है (`buildScanner`, `normalizeForScan`, `detectOverride`, `RULE_PACK_VERSION` और नियम सरणियाँ); `ctx.defend` उसी scanner की रनटाइम सेवा है।
 
 ## अनुमतियाँ और डेटा
 
-- **अनुमतियाँ**: `ask` निर्णय आधिकारिक स्वीकृति सीम से जाते हैं; कुछ भी फिर से लागू या बायपास नहीं होता। प्लगइन अपने वर्कशॉप मैनिफ़ेस्ट में `session:append` व `network:none` घोषित करता है।
-- **डेटा**: डिस्क पर कुछ नहीं लिखा जाता; रिपोर्ट रिंग-बफ़र केवल मेमोरी में और सीमित है। कोई नेटवर्क अनुरोध नहीं, कोई सबप्रोसेस नहीं।
-- **सत्र लॉग**: `plugin:dsh-defend/detection` रिकॉर्ड में नियम id, परिवार, श्रेणी, गंभीरता, सीक्रेट प्रकार, निर्णय व स्कैन तथ्य होते हैं — मिलान टेक्स्ट कभी लॉग तक नहीं पहुँचता, और सीक्रेट पहचान निर्माण से ही केवल-प्रकार होती है।
+- **अनुमतियाँ**: ask निर्णय आधिकारिक स्वीकृति seam से होते हैं; कुछ भी दोबारा लागू या बायपास नहीं होता। workshop manifest `session:append`, `session:read`, `tools:observe` और `network:none` घोषित करता है। प्लगइन एक इन-प्रोसेस सेवा `ctx.defend` देता है; अतिरिक्त sandbox या नेटवर्क अनुमति नहीं माँगता।
+- **डेटा**: यह प्लगइन फ़ाइलें सहेजता नहीं; रिपोर्ट रिंग बफ़र मेमोरी में और सीमित है। कोई नेटवर्क अनुरोध या सबप्रोसेस नहीं। `ctx.defend` इन-प्रोसेस सेवा है; अन्य प्लगइन द्वारा रजिस्टर सिंक्रोनस scanner host प्रोसेस में चलते हैं और इस प्लगइन की ट्रस्ट सीमा से बाहर हैं।
+- **सत्र लॉग**: `plugin:dsh-defend/detection` रिकॉर्ड में नियम id, परिवार, श्रेणी, गंभीरता, सीक्रेट प्रकार, निर्णय और स्कैन तथ्य होते हैं — मिला टेक्स्ट कभी लॉग में नहीं जाता, और सीक्रेट मिलान रचना से केवल प्रकार-आधारित हैं। model-output रिकॉर्ड पर `enforced: false` होता है क्योंकि आउटपुट पहले ही प्रतिबद्ध हो चुका होता है।
 
 ## सुरक्षा सीमाएँ
 
-- **पहचान, प्रवर्तन नहीं।** गार्ड और पहचान परत केवल आधिकारिक सीम पर deny/ask/block निर्णय बनाती हैं; सैंडबॉक्स व स्वीकृति प्रणालियाँ ही प्रवर्तन प्राधिकार हैं।
-- **Fail closed।** स्वीकृति उत्तरदाता, सत्र या सेवा सतह के बिना, सख्ततम निर्णय पर गिरता है — कभी मूक पास-थ्रू नहीं।
-- **कोई सामग्री प्रक्रिया से बाहर नहीं जाती।** स्कैन स्थानीय है; ऑडिट इवेंट सैनिटाइज़्ड हैं; सीक्रेट कभी लॉग, दिखाए या रिपोर्ट नहीं होते।
-- **सीमित कार्य।** स्कैन सीमाएँ (`detection.maxScanChars`, डिफ़ॉल्ट 160000), प्रति नियम एक पहचान व रिंग-बफ़र कोटा शत्रुतापूर्ण इनपुट को असीमित संसाधन खाने से रोकते हैं; **सीमा से बड़ा इनपुट कभी चुपचाप पास नहीं होता** — बिना स्कैन हुई पूँछ इंजेक्शन एक्शन स्तर (ask/block) का पालन करती है।
+- **पहचान, प्रवर्तन नहीं।** गार्ड और पहचान परत केवल आधिकारिक seams पर deny/ask/block निर्णय देते हैं; sandbox और स्वीकृति प्रणाली ही निष्पादन की अधिकारी बनी रहती हैं।
+- **निर्णयों के लिए fail closed।** स्वीकृति उत्तरदाता या सेवा के अभाव में ask निर्णय fail closed होते हैं; कोई कॉन्फ़िगर block allow में नहीं बदलता। केवल-ऑडिट कॉन्टेक्स्ट (`contextAction: allow`) जानबूझकर डिफ़ॉल्ट है, विफलता पथ नहीं।
+- **टूल-कॉल block मोनोटोनिक, ask सहयोगात्मक।** कॉन्फ़िगर tool-call block (delete deny और pre-execute पहचान नियम) `tools.guard` से दोबारा जाँचे जाते हैं, इसलिए पहले का waterfall listener उन्हें बायपास नहीं कर सकता। ask निर्णय सहयोगात्मक रहते हैं: वे तभी पूछ सकते हैं जब श्रृंखला उन्हें पहुँचे।
+- **कोई सामग्री प्रोसेस से बाहर नहीं जाती।** स्कैन स्थानीय है; ऑडिट इवेंट सैनिटाइज़ होते हैं; सीक्रेट कभी लॉग, डिस्प्ले या रिपोर्ट में नहीं जाते। model output केवल commit के बाद स्कैन होता है और कभी block नहीं होता।
+- **सीमित कार्य।** स्कैन सीमा (`detection.maxScanChars`, डिफ़ॉल्ट 160000), प्रति नियम एक मिलान, और रिंग-बफ़र सीमा शत्रुतापूर्ण इनपुट को असीमित संसाधन खाने से रोकते हैं; **बिना कवर की पूँछ कभी चुपचाप पास नहीं होती** — वह सबसे सख़्त कॉन्फ़िगर एक्शन का पालन करती है (परिवार/नियम, या कॉन्टेक्स्ट सतहों पर `contextAction`)।
 
 ## ज्ञात सीमाएँ
 
-- **पहचान अंतराल।** नियम पुस्तकालय पोर्टेड शब्दावली व उनके सहिष्णु रूपों को कवर करता है; नई वाक्यरचना, lookalike-Unicode एन्कोडिंग (NFKC सामान्यीकरण भावी कार्य है) और बहु-चरणीय हमले बच सकते हैं। बेंचमार्क मापा गया आधार (अपस्ट्रीम डेटासेट पर 27/28) टेस्ट में कीलित है ताकि रिग्रेशन दिखे।
-- **मॉडल-स्तर के फ़ैसले नहीं।** `dsh-defend` नियतात्मक है; कभी मॉडल नहीं बुलाता और नई मंशा नहीं आँक सकता।
-- **संदेश अस्वीकृति मूक है।** `agent/pre-step` का reject मॉडल को कारण नहीं देता (सीम में कारण क्षेत्र नहीं); ऑडिट इवेंट नियम तथ्य दर्ज करता है।
-- **सत्र ऑडिट और `ignorable` मार्कर।** 0.4.2 से, `0.2.3+` होस्ट पर ऑडिट प्लगइन रिकॉर्ड `plugin:dsh-defend/detection` के रूप में लिखा जाता है: होस्ट का `appendPluginRecord` कमिट पर `ignorable: true` स्टैम्प करता है, इसलिए कड़े रीडर अज्ञात रिकॉर्ड को लॉग अस्वीकार करने के बजाय छोड़ देते हैं (2026-12-09 को `0.2.3-alpha.4` के विरुद्ध पुनः सत्यापित: रिकॉर्ड में मार्कर है और `checkSessionLog` लॉग पुनर्निर्मित करता है)। उन लाइनों पर `Session.append` अब भी विकल्प-बैग गिरा देता है, इसलिए पुराना `defend/detection` रास्ता अब डिफ़ॉल्ट लेखन नहीं है; `0.1.x` और `0.2.0`–`0.2.2` में मार्कर-सक्षम API नहीं है और वे पहले ऐपेंड से पहले fail-closed बंद रहते हैं, जब तक `detection.allowUnmarkedAudit: true` जोखिम स्वीकार न करे। **माइग्रेशन नोट:** 0.4.2 से पहले लिखे गए `defend/detection` इवेंट अपना पुराना प्रकार बनाए रखते हैं और कभी फिर से नहीं लिखे जाते; नई बिल्ड वह प्रकार अब नहीं लिखतीं। देखें [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)।
+- **पहचान अंतराल।** नियम पुस्तकालय निश्चयात्मक है और शब्दावली/matcher-सीमित; नई वाक्यरचना, अनदेखी एन्कोडिंग और बहु-चरणीय हमले बच सकते हैं। NFKC, शून्य-चौड़ाई हटाना और समान-दिखावट सिलवट पहले से लागू हैं, पर नए टोकन प्रारूपों के लिए नियम चाहिए। बेंचमार्क upstream fixture को 27/28 पर पिन करता है और वर्तमान 105 in-distribution नमूनों पर 1.000 देता है; दोनों में से कोई भी semantic गारंटी नहीं है।
+- **मॉडल-स्तरीय निर्णय नहीं।** `dsh-defend` निश्चयात्मक है; यह कभी मॉडल नहीं बुलाता और नई मंशा नहीं आँक सकता।
+- **संदेश अस्वीकृति मौन है।** `agent/pre-step` का reject मॉडल को कारण नहीं देता (seam में कारण फ़ील्ड नहीं है); ऑडिट इवेंट नियम तथ्यों को दर्ज करता है।
+- **कॉन्टेक्स्ट डिफ़ॉल्ट रूप से केवल ऑडिट है।** system prompt/टूल विवरण की मिलानें दर्ज होती हैं पर तब तक लागू नहीं होतीं जब तक `contextAction` `ask` या `block` न हो। टूल विवरण हर pre-step पर वर्तमान टूल सूची से पढ़े जाते हैं और content hash से कैश होते हैं।
+- **model output केवल ऑडिट है।** यह commit के बाद देखा जाता है; इवेंट `enforced: false` दर्ज करता है। model output की रिडैक्शन या blocking नहीं है।
+- **छवियाँ, OCR, ऑडियो और बाइनरी पेलोड स्कैन नहीं होते।** केवल टेक्स्ट फ़ील्ड और अटैचमेंट नाम इकट्ठे होते हैं।
+- **मोनोटोनिक guard का दायरा।** केवल pre-execute का tool-call block स्तर `tools.guard` से समर्थित है; `agent/pre-step` और `tools/post-execute` के block सहयोगात्मक waterfall निर्णय ही रहते हैं। पहले का listener बिना `next()` बुलाए लौटकर उन्हें छोड़ सकता है।
+- **बाहरी scanner सिंक्रोनस और इन-प्रोसेस हैं।** कोई async या ML हुक नहीं है; ऐसे classifiers दूसरी परत में जोड़ने होंगे। विफल scanner या विकृत मिलान लॉग होकर छोड़ दिया जाता है; अंतर्निहित स्कैन जारी रहता है।
+- **सत्र ऑडिट और `ignorable` मार्कर।** 0.4.2 से `0.2.3+` host पर ऑडिट plugin रिकॉर्ड `plugin:dsh-defend/detection` के रूप में लिखा जाता है, जो रचना से `ignorable: true` लेकर आता है; `0.1.x` और `0.2.0`–`0.2.2` इसे मार्क नहीं कर सकते और `detection.allowUnmarkedAudit: true` के बिना ऑडिट fail-closed बंद रहता है। देखें [issue #2](https://github.com/PerryLink/dsh-defend/issues/2)।
 
 ## विकास
 
 ```sh
-pnpm install        # node ^22.19 || >=24
-pnpm run typecheck  # tsc: src + tests स्थानीय हार्नेस चेकआउट के विरुद्ध
-pnpm run typecheck:ci  # tsc प्रकाशित 0.1.7-rc.2 प्रकारों के विरुद्ध (बिना paths)
-pnpm test           # vitest: 112 टेस्ट, 10 सुइट (पहचान बेंचमार्क और नियम-सूची जाँच सहित)
-pnpm run build      # tsdown बंडल + tsc घोषणाएँ (lib/)
-pnpm run verify:self-contained  # निर्भरता स्पेक registry से हल होती हैं
-pnpm run verify:artifacts       # निर्मित ESM फ़ेस + प्रकाशित फ़ाइलें मौजूद
-pnpm pack           # प्रकाशित tarball
+pnpm install        # node ^22.19 || >=24.9
+pnpm run lint
+pnpm run typecheck  # tsc: src + tests, इंस्टॉल किए 0.3.0-rc.3 peers के विरुद्ध
+pnpm run typecheck:ci  # tsc: प्रकाशित 0.3.0-rc.3 प्रकारों के विरुद्ध (बिना paths)
+pnpm test           # vitest: 156 टेस्ट, 11 सुइट (POSIX पर 6 Windows-only केस छोड़े गए)
+pnpm run build      # tsdown bundle + tsc घोषणाएँ (lib/)
+pnpm run verify:self-contained  # निर्भरता स्पेक registry से हल होते हैं
+pnpm run verify:artifacts       # निर्मित ESM सतह + प्रकाशन फ़ाइलें मौजूद
+pnpm run check:readmes          # पाँच-भाषा README सिंक गेट
+pnpm pack           # प्रकाशन tarball
 ```
 
 ### Benchmark
-
-![dsh-defend का असली टर्मिनल रन](docs/assets/dsh-defend-demo.gif)
-
-*इस रिपॉज़िटरी में दर्ज असली रन का एनिमेटेड रीप्ले।*
 
 रेड-टीम बेंचमार्क (105 नमूनों पर प्रति-श्रेणी P/R/F1 + 27/28 fixture फ़्लोर) [`benchmark/RESULTS.md`](benchmark/RESULTS.md) में है; `node --experimental-strip-types benchmark/run.mjs` से दोबारा बनाएँ (कोई नई निर्भरता नहीं, कोई build नहीं)।
 
 ## अन्य DSH प्लगइनों के साथ अंतर-संचालनीयता
 
-**DSH `0.3.0-rc.1`** (वह रनटाइम जिसके लिए यह README प्रकाशित है) और 2026-10-05 को सर्वे किए गए उच्च-स्टार प्लगइन सेट के विरुद्ध सत्यापित।
+यह प्लगइन listeners, एक guard, एक टूल, एक कमांड और एक सेवा रजिस्टर करता है; यह client slot, HTTP route या patch override रजिस्टर नहीं करता, और prototypes नहीं बदलता, `process.env` नहीं लिखता, या वैश्विक fetch dispatcher नहीं बदलता। साझा सतह ठीक यह है:
 
-यह प्लगइन अन्य प्लगइनों में **हस्तक्षेप नहीं करता**, उन उच्च-स्टार प्लगइनों सहित जो व्यापक रूप से इंस्टॉल हैं:
+- **टूल/कमांड नाम।** एक बिना namespace वाला टूल `defend_report` और बिना namespace वाला कमांड `defend` रजिस्टर करता है। ये जानबूझकर सार्वजनिक नाम हैं; DSH प्लगइन इकोसिस्टम में कोई टकराव नहीं देखा गया है, पर यह संगतता का चुनाव है, namespace की गारंटी नहीं।
+- **सेवा कुंजी।** ठीक एक सेवा कुंजी `ctx.defend` सार्वजनिक अनुबंध के रूप में देता है। किसी दूसरे प्लगइन के साथ `defend` सेवा टकराव संभव है और उसे host-स्तरीय कॉन्फ़िगरेशन टकराव मानना चाहिए।
+- **कोई slot टकराव नहीं।** कोई client slot key रजिस्टर नहीं करता।
+- **कोई HTTP route टकराव नहीं।** कोई `webServer` prefix रजिस्टर नहीं करता।
+- **कोई patch-परत टकराव नहीं।** bundle patch केवल अपनी पंक्ति `insert` करता है; अंतर्निहित पंक्ति की `config` कभी नहीं बदलता।
 
-- **कोई टूल-नाम टकराव नहीं।** सभी टूल नेमस्पेस युक्त हैं; कोई भी ऐसा नंगा नाम नहीं लेता जो पहले से किसी अंतर्निहित टूल या अन्य प्लगइन का हो।
-- **कोई सर्विस-की टकराव नहीं।** यह कोई सर्विस key प्रदान नहीं करता, इसलिए टकराव संभव नहीं।
-- **कोई स्लॉट टकराव नहीं।** यह कोई क्लाइंट slot key पंजीकृत नहीं करता, इसलिए `shadows-shipped-ui` सीट के लिए प्रतिस्पर्धा नहीं करता।
-- **कोई HTTP रूट टकराव नहीं।** यह कोई `webServer` प्रीफ़िक्स पंजीकृत नहीं करता।
-- **कोई patch-लेयर टकराव नहीं।** बंडल patch केवल अपनी पंक्ति `insert` करता है; कभी किसी अंतर्निहित पंक्ति का `config` ओवरराइड नहीं करता।
-- **कोई वैश्विक परिवर्तन नहीं।** यह प्रोटोटाइप नहीं बदलता, `process.env` नहीं लिखता, और वैश्विक fetch dispatcher प्रतिस्थापित नहीं करता।
-
-**साझा ईवेंट लिसनर रचना से ही अहस्तक्षेपी हैं।** यह क्रम-संवेदनशील ईवेंट `agent/pre-step`, `tools/post-execute`, `tools/pre-execute` को `ctx.on()` से देखता है — Cordis का **ब्रॉडकास्ट** पंजीकरण, जहाँ हर लिसनर चलता है और कोई किसी दूसरे को वंचित नहीं कर सकता। **यहाँ प्रत्येक लिसनर `next()` से डेलिगेट करता है**, इसलिए श्रृंखला कभी शॉर्ट-सर्किट नहीं होती:
-  - `agent/pre-step` — also used by `dsh-routing-suite` (7000★, 7 listeners), `modlens` (4122★), `dsh-purge` (3317★), `dsh-agent-teams` (1923★), `dsh-context` (1849★).
-  - `tools/post-execute` — also used by `cc-safety-net` (1576★).
-  - `tools/pre-execute` — also used by `cc-safety-net` (1576★).
-
-स्थैतिक प्रमाण: इस रिपॉज़िटरी पर `dsh-plugin-doctor` के K10–K13 सभी `pass` हैं।
+**साझा listeners Cordis इवेंट सिमेंटिक्स का पालन करते हैं, broadcast की गारंटी नहीं।** यह `agent/pre-step`, `tools/pre-execute`, `tools/post-execute` और `system-prompt/assemble` पर waterfall listeners, `session/event` पर observer, और `tools.guard` बैकस्टॉप रजिस्टर करता है। waterfall listeners क्रम में चलते हैं और पहले का listener निर्णय ले ले तो बाद वाला छूट सकता है; clean/allow मार्ग `next()` से सौंपते हैं, जबकि block/ask जानबूझकर श्रृंखला रोकते हैं। कॉन्फ़िगर tool-call block `tools.guard` से मोनोटोनिक रूप से भी लागू होते हैं; ask निर्णय सहयोगात्मक रहते हैं। प्लगइन यह नहीं मानता कि दूसरे listeners चले। ये seams अन्य नीति प्लगइनों के साथ साझा हैं (उदा. `dsh-routing-suite`, `modlens`, `dsh-purge`, `dsh-agent-teams`, `dsh-context`, `cc-safety-net`), और उस कॉल के लिए block निर्णय जीतना चाहिए।
 
 ## Topics
 
@@ -310,7 +329,7 @@ pnpm pack           # प्रकाशित tarball
 | **[dsh-contract-stance](https://github.com/PerryLink/dsh-contract-stance)** |  |
 | **[dsh-customs-doc-check](https://github.com/PerryLink/dsh-customs-doc-check)** |  |
 | **[dsh-data-quality](https://github.com/PerryLink/dsh-data-quality)** |  |
-| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🧊 फ़्रोज़न — रिपॉज़िटरी README देखें |
+| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🟢 सक्रिय — रिपॉज़िटरी README देखें |
 | **[dsh-demurrage-ledger](https://github.com/PerryLink/dsh-demurrage-ledger)** |  |
 | **[dsh-dida](https://github.com/PerryLink/dsh-dida)** |  |
 | **[dsh-doublecheck](https://github.com/PerryLink/dsh-doublecheck)** |  |

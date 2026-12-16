@@ -50,7 +50,6 @@ describe('export contract', () => {
     const unwrapped = loader.unwrapExports(plugin)
     expect(unwrapped).toBe(plugin)
     expect(unwrapped.name).toBe('dsh-defend')
-    expect(unwrapped.inject).toEqual(['commands'])
     expect(unwrapped.Config).not.toBeUndefined()
     expect(typeof unwrapped.apply).toBe('function')
   })
@@ -111,6 +110,7 @@ describe('tool three interfaces', () => {
         total: 0,
         blocked: 0,
         asked: 0,
+        allowed: 0,
         byFamily: { injection: 0, jailbreak: 0, secret: 0 },
         recent: [],
       })

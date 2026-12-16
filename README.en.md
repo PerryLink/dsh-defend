@@ -15,7 +15,7 @@ Rules decide the known. Interception decides the rest — and everything is audi
 
 The DeepSeek Harness official sandbox and approval system own the execution-side delete gate; this package does not replace them and does not take execution authority. The detection layer covers the content risk the sandbox does not: **prompt injection / jailbreak** is identified before it reaches the model, and **secrets / credentials** are intercepted in tool arguments and tool results. Decisions still land on the official seams (deny / ask / block). The recursive-delete guard bundled here is a supplement ahead of the sandbox, not a second execution authority.
 
-Last verified on DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
+Last verified on DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-16).
 
 [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
@@ -23,6 +23,7 @@ Last verified on DeepSeek Harness `dsh-v0.3.0-rc.1` (2026-12-12).
 [![DSH](https://img.shields.io/badge/DSH-%E2%89%A50.2.0%20%3C0.4.0-4B67B4?style=flat-square&labelColor=2B3245)](#compatibility)
 [![npm](https://img.shields.io/npm/v/dsh-defend?style=flat-square&labelColor=2B3245&color=CB3837)](https://www.npmjs.com/package/dsh-defend)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-defend/ci.yml?branch=main&label=CI&style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-defend/actions/workflows/ci.yml)
+[![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-clinic/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-clinic/blob/main/README.en.md#verified-badges)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E=24-339933?style=flat-square&labelColor=2B3245)](#compatibility)
 
 [![Stars](https://img.shields.io/github/stars/PerryLink/dsh-defend?style=flat-square&labelColor=2B3245)](https://github.com/PerryLink/dsh-defend/stargazers)
@@ -59,78 +60,70 @@ Rules decide the known. Interception decides the rest — and everything is audi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dsh-defend-flow-v5-dark.svg">
-  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend detection pipeline: three seams converge on one scan core, fan out to allow / ask / block, closed by the sanitized audit band">
+  <img src="docs/assets/dsh-defend-flow-v5-light.svg" width="100%" alt="dsh-defend detection pipeline: core seams plus audit-only context and model-output checks feed one scan core">
 </picture>
 
-*Detection pipeline: three seams converge on one scan core; every hit goes through allow / ask / block, and every verdict leaves one sanitized event.*
+*Core detection pipeline: messages, tool arguments, and results feed one scan core; system-prompt/tool-description and committed model-output checks are audit-only. Hits follow allow/ask/block and leave a sanitized event.*
 
-## Comparison
+## Benchmark
 
-![Measured comparison chart for dsh-defend](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
+![dsh-defend red-team benchmark: per-category F1](https://raw.githubusercontent.com/PerryLink/dsh-defend/main/docs/assets/dsh-defend-evidence.png)
 
-105 samples (75 positive / 30 negative) · from benchmark/RESULTS.md in this repo
+105 samples (75 positive / 30 negative) · current scanner: 1.000 F1 per category · from benchmark/RESULTS.md
 
 ## Compatibility
 
 | Surface | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.1` (verified 2026-12-12; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-12 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
-| Node | `^22.19.0 \|\| >=24.0.0` |
-| Platforms | All (pure host; no native code, no network). The destructive-delete gate keeps Windows drive/mount semantics while resolving POSIX absolute and workspace-relative paths on POSIX (inside-workspace allowed, outside/protected denied, globs/unknown variables refused) |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verified 2026-12-16; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-16 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
+| Node | `^22.19.0 \|\| >=24.9.0` |
+| Platforms | All (pure host; no native code, no network). The destructive-delete gate requires explicit absolute targets inside the live working directory (falling back to the session header only on old hosts), rejects non-local execution hosts, and keeps Windows drive/mount semantics. System prompt/tool description context defaults to audit-only |
 | Model | Any (detection runs before content reaches the model) |
 
 ## What you get
 
 `dsh-defend` puts two independent layers in front of the agent:
 
-1. **Destructive-delete guard** — the executable form of the 8·14/8·16 postmortem lesson. On `tools/pre-execute`, recursively deleting shell commands are refused unless **every** target is an explicit absolute path inside the session workspace and outside the protected prefixes (home config, `.dsh`/`.claude`, system directories). Dry-run markers (`-WhatIf`, `--dry-run`, `git clean -n`) pass, because they are exactly the check the lesson demands.
-2. **Detection layer** — ported from four upstream assets (all Apache-2.0, see THIRD_PARTY_NOTICES.md): 25 Prompt-Injection-Payloads rules, 25 Jailbreak-Detector patterns through a pure-TypeScript Aho-Corasick automaton, 12 secret grammars from Secret-Key-Leaker-Detect plus the issuers' public references (62 rules total), and the Prompt-Attack-Dataset kept verbatim as the regression benchmark.
+1. **Destructive-delete guard** — the executable form of the 8·14/8·16 postmortem lesson. On `tools/pre-execute`, recursive deletes (PowerShell `-Recurse`, POSIX `rm -rfv`, `ri`, cmd `/s`) are refused unless **every** target is an explicit absolute path inside the live working directory and outside the protected prefixes (home config, `.dsh`/`.claude`, system directories). Relative targets are refused because a `cd`/`workdir` can redirect them; a non-local execution host (for example SSH) fails closed. When `action` is `deny`, the configured block tier is also enforced monotonically through `tools.guard`, so an earlier waterfall listener cannot bypass it; dry-run markers still pass.
+2. **Detection layer** — 72 deterministic rules: 25 Prompt-Injection-Payloads rules, 25 Jailbreak-Detector patterns (pure TypeScript Aho-Corasick), 22 secret grammars from Secret-Key-Leaker-Detect and the issuers' public references, plus the Prompt-Attack-Dataset regression benchmark. Normalization strips zero-width controls and folds Cyrillic/Greek lookalikes before matching. The scan covers model-visible messages (including runtime context and attachment names), every string leaf of tool arguments, structured/PTC values, tool results and final downstream transformations, system-prompt sections, and current tool descriptions.
 
-Three interception points, one decision model each:
+Surfaces and decisions:
 
-| Point | Scanned | Decision |
+| Seam | Scanned | Decision |
 |---|---|---|
-| `agent/pre-step` | inbound user messages | allow → `next()`; ask → approval; block → reject the step |
-| `tools/pre-execute` | tool arguments | allow → `next()`; ask → approval; block → deny |
-| `tools/post-execute` | tool results | allow → `next()`; ask → approval; block → corrective feedback |
+| `agent/pre-step` | final messages, including downstream-added runtime context | allow → `next()`; ask → approval; block → reject the step |
+| `tools/pre-execute` | every string leaf of tool arguments | allow → `next()`; ask → approval; block → deny |
+| `tools/post-execute` | dispatch result and final decision, content/value/additional contexts | allow → `next()`; ask → approval; block → corrective feedback |
+| `system-prompt/assemble` + pre-step tool inventory | system-prompt sections and tool descriptions (including parameter schemas) | `contextAction` (default `allow`: audit-only) |
+| `tools.guard` | block-tier backstop | monotonic deny |
+| `session/event` | committed assistant output | audit-only observation (`scanModelOutput`) |
+| `ctx.defend` | reusable scan service | synchronous external scanner registration |
 
-Defaults: `ask` for every family, `block` for **critical** secrets (the upstream interrupt-on-sight semantics). No approval answerer = fail closed. Every pass-through calls `next()` — downstream policy plugins are never short-circuited.
+Defaults: `ask` per family, `block` for **critical** secrets, audit-only context (`contextAction: allow`). Missing approval answerer = fail closed. Clean/allow paths delegate to `next()`; block/ask deliberately claim the waterfall. Ask remains cooperative, while configured block tiers are monotonic through `tools.guard`. `agent/pre-step` scans the *final* decision after `next()`, so its runtime-context additions are covered.
 
 ```text
-inbound message ── agent/pre-step ── scan ── clean → next()/enter
+inbound message ── agent/pre-step ── scan final messages ── clean → next()/enter
 tool arguments ── tools/pre-execute ── scan ── allow → next()
-tool results   ── tools/post-execute ── scan ── block → feedback
+tool results   ── tools/post-execute ── scan raw + final ── block → feedback
+system prompt / tool descriptions ── context scan (default audit-only)
                                   │
                                   └─ plugin:dsh-defend/detection audit
                                      (rule id, family, severity, decision — never matched text)
 ```
 
-## Maintenance status: 🧊 FROZEN
+## Maintenance status: 🟢 UNFROZEN (0.5.0)
 
-> **Frozen on 2026-10-05. No new features.** This package still works, and it is not retired — but it no longer receives feature work. Only a genuine breakage will be fixed.
+> **Feature work resumed on 2026-12-16.** 0.5.0 targets DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1. It closes the Windows `pwsh`, live `workingDirectory`/non-local-host, PTC structured-value, truncation-tail, and `tools.guard` gaps, and adds system-prompt/tool-description context auditing, read-only observation of committed assistant output, a `ctx.defend` scanner service, and per-rule action overrides.
 
-Maintainers treat this capability as one where **the ecosystem has converged on a more widely adopted implementation**, so effort has moved elsewhere. The comparison below was measured on 2026-10-05 and is recorded so nobody has to redo it.
+**Positioning.** This package owns deterministic content-risk detection and audit (prompt injection / jailbreak / secret). Execution and permission policy stay with the official sandbox, approval system, and `dsh-permission-rules`; `dsh-mask` owns redaction/restore; `dsh-auto-review` owns semantic action review; `dsh-security-pack` owns pre-install supply-chain checks. This package no longer competes for the execution layer.
 
-| | package | weekly downloads |
-|---|---|---|
-| **this package** | `dsh-defend` | 937 |
-| more widely adopted implementation | [`cc-safety-net`](https://github.com/kenryu42/cc-safety-net) | **13,087** |
-
-**Why it is the mainstream choice.** `cc-safety-net` provides blocks destructive commands and secret-file access as a coding-agent CLI hook.
-
-**Compatibility.** declares no dsh peers, so the compatibility guard never blocks it.
-
-**What this package still does that the alternatives do not.** this package's differentiators are the Aho-Corasick pattern engine ported from the prompt-injection / jailbreak / secret-leaker asset sets, three-way allow/ask/block interception on user messages, tool arguments AND tool results, and sanitized plugin:dsh-defend/detection session audit records. The rival above is narrower (destructive commands and secret files) but is adopted an order of magnitude more widely.
-
-👉 **For new work, cc-safety-net is the mainstream choice for the destructive-command gate; dsh-defend is still the broader detector.** Existing installs keep working unchanged; nothing is being removed.
-
-*Full evidence, including the host-version compatibility matrix: `dsh-plugin-supersession-review-20261005.md`.*
+**Maintenance.** Compatibility tracks DSH release lines; a feature is accepted when it can be enforced deterministically at an official seam and reconstructed from the audit. Existing installs keep working; nothing has been removed.
 
 ## Quick start
 
-![dsh-defend: real terminal run](docs/assets/dsh-defend-demo.gif)
+![dsh-defend: animated terminal walkthrough](docs/assets/dsh-defend-demo.gif)
 
-*Animated replay of a real run recorded in this repository.*
+*Animated terminal walkthrough of install, `/defend`, and the red-team benchmark.*
 
 ```sh
 dsh plugin --profile web add github:PerryLink/dsh-defend
@@ -153,7 +146,7 @@ These are the plugin's real entry points; install once, then call one.
 
 #### Detailed example
 
-**Command**
+**Tool**
 
 ~~~sh
 defend_report
@@ -168,10 +161,10 @@ defend_report
 **Output**
 
 ~~~text
-dsh-defend: 0 recorded detection(s), 0 blocked, 0 asked.
+dsh-defend: 0 recorded detection(s) — 0 blocked, 0 asked, 0 allowed/audit-only.
 ~~~
 
-*Observed from `tests/lifecycle.spec.ts:91-126 (canonical empty value at :110-117); src/index.ts:772-775`*
+*Observed from the "tool three interfaces" test in `tests/lifecycle.spec.ts` and the built entry.*
 
 #### Failure branch
 
@@ -187,7 +180,7 @@ Remove-Item -Recurse
 {"kind":"deny","reason":"blocked dangerous recursive delete command (Remove-Item -Recurse): no explicit target path was printed. Dry-run first (Remove-Item -WhatIf / git clean -n / list the directory), verify each target one by one, then retry with an explicit absolute path"}
 ~~~
 
-*Observed from `plugins/dsh-defend/src/index.ts:376-379; plugins/dsh-defend/tests/destructive-delete.spec.ts:68-71; verified via plugins/dsh-defend/lib/index.js`*
+*Covered by `tests/destructive-delete.spec.ts` and `tests/guard-hook.spec.ts`.*
 
 #### Brief examples
 
@@ -201,15 +194,19 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). An id
 |---|---|---|
 | `enabled` | `true` | Master switch for both layers |
 | `action` | `deny` | Destructive-delete guard action (`deny` / `ask`) |
-| `toolNames` | `['bash','persistent-bash','terminal-bash']` | Tool names whose command arguments the guard reviews |
+| `toolNames` | `['bash','pwsh','persistent-bash','terminal-bash']` | Tool names whose command arguments the guard reviews |
 | `detection.enabled` | `true` | Detection-layer switch |
-| `detection.maxScanChars` | `160000` | Scan cap per scan; over-limit input is truncated and the injection action tier decides ask/block instead of passing silently |
-| `detection.normalizeUnicode` | `true` | NFKC-normalize text before scanning (blocks lookalike-Unicode bypass) |
+| `detection.maxScanChars` | `160000` | Scan cap per scan; over-limit input is truncated and the uncovered tail follows the strongest configured action |
+| `detection.normalizeUnicode` | `true` | Normalize text before scanning: NFKC, zero-width stripping, and confusable folding |
 | `detection.secretMinEntropy` | `3.0` | Minimum Shannon entropy (bits/char) to admit a secret regex hit; `0` disables |
 | `detection.injectionAction` | `ask` | Injection family: `allow` / `ask` / `block` |
 | `detection.jailbreakAction` | `ask` | Jailbreak family: `allow` / `ask` / `block` |
 | `detection.secretAction` | `ask` | Secret family: `allow` / `ask` / `block` |
 | `detection.secretBlockCritical` | `true` | Critical secrets always block regardless of `secretAction` |
+| `detection.scanContexts` | `true` | Scan system-prompt sections and current tool descriptions (including parameter schemas) |
+| `detection.contextAction` | `allow` | Action for those context surfaces: `allow` (audit-only) / `ask` / `block` |
+| `detection.scanModelOutput` | `true` | Audit-scan committed assistant output (observation only; never blocks) |
+| `detection.ruleActions` | `{}` | Per-rule id override of the family action, e.g. `{ "ii-001": "block" }` |
 | `detection.audit` | `true` | Write `plugin:dsh-defend/detection` session audit records (0.2.3+) |
 | `detection.allowUnmarkedAudit` | `false` | Legacy `0.1.x` / `0.2.0`–`0.2.2` hosts only: keep writing the old `defend/detection` audit without a marker-capable API, accepting the unresumable-session hazard. 0.2.3+ uses plugin records automatically |
 | `detection.maxReportEntries` | `200` | In-memory report ring-buffer cap |
@@ -220,42 +217,56 @@ All tunables are Schemastery `Config` fields (changeable from cordis.yml). An id
 
 | Surface | Kind | Notes |
 |---|---|---|
-| `defend_report` | tool | Totals (recorded/blocked/asked), per-family counts, and the 20 most recent matches — never matched text |
-| `/defend` | command | The same summary as text |
-| `agent/pre-step` | listener | Inbound message scanning (enter/reject) |
-| `tools/pre-execute` | listener | Tool-argument scanning (deny/ask) + the destructive-delete guard |
-| `tools/post-execute` | listener | Tool-result scanning (block feedback) |
+| `defend_report` | tool | Totals (recorded/blocked/asked/allowed), per-family counts, and the 20 most recent matches — never matched text |
+| `/defend` | command | The same summary as text; `/defend doctor` reports rule pack, host peer, guard, audit, and context settings |
+| `ctx.defend` | service | `scan(text)`, `registerScanner({ id, scan })`, `rulePackVersion`, `scannerIds` |
+| `agent/pre-step` | listener | Final messages (runtime context included) and current tool descriptions |
+| `tools/pre-execute` | listener | Every string leaf of tool arguments (deny/ask) + the destructive-delete gate |
+| `tools/post-execute` | listener | Dispatch result and final downstream decision (block feedback) |
+| `system-prompt/assemble` | listener | System-prompt sections (default audit-only) |
+| `session/event` | observer | Committed assistant output (audit-only, `enforced: false`) |
+| `tools.guard` | guard | Monotonic deny for configured delete and detection block tiers |
+
+The pure scanner is also published as the `dsh-defend/detect` subpath (`buildScanner`, `normalizeForScan`, `detectOverride`, `RULE_PACK_VERSION`, and the rule arrays); `ctx.defend` is the runtime service for the same scanner.
 
 ## Permissions & data
 
-- **Permissions**: ask decisions ride the official approval seam; nothing is re-implemented or bypassed. The plugin declares `session:append` and `network:none` in its workshop manifest.
-- **Data**: nothing is stored on disk; the report ring buffer is in-memory and bounded. No network requests, no subprocesses.
-- **Session log**: `plugin:dsh-defend/detection` records carry rule id, family, category, severity, secret type, decision, and scan facts — matched text never reaches the log, and secret matches are type-only by construction.
+- **Permissions**: ask decisions ride the official approval seam; nothing is re-implemented or bypassed. The workshop manifest declares `session:append`, `session:read`, `tools:observe`, and `network:none`. The plugin provides one in-process service, `ctx.defend`; it requests no extra sandbox or network authority.
+- **Data**: this plugin does not persist files; the report ring buffer is in-memory and bounded. It makes no network requests and starts no subprocesses. `ctx.defend` is an in-process service; synchronous scanners registered by other plugins run in the host process and are outside this plugin's trust boundary.
+- **Session log**: `plugin:dsh-defend/detection` records carry rule id, family, category, severity, secret type, decision, and scan facts — matched text never reaches the log, and secret matches are type-only by construction. A model-output record carries `enforced: false` because the output was already committed.
 
 ## Security boundaries
 
-- **Detection, not enforcement.** The guard and the detection layer only produce deny/ask/block decisions on official seams; the sandbox and approval systems remain the enforcement authorities.
-- **Fail closed.** Missing approval answerer, missing session, or a missing services surface degrades to the strictest decision — never to silent pass-through.
-- **No content leaves the process.** Scanning is local; audit events are sanitized; secrets are never logged, displayed, or reported.
-- **Bounded work.** A scan cap (`detection.maxScanChars`, default 160000), one match per rule, and ring-buffer bounds keep hostile inputs from consuming unbounded resources; **an over-limit input never passes silently** — the uncovered tail follows the injection action tier (ask/block).
+- **Detection, not enforcement.** The guard and detection layer only produce deny/ask/block decisions on official seams; the sandbox and approval systems remain the enforcement authorities.
+- **Fail closed for decisions.** Missing approval answerer or approval service fails closed for ask decisions; no configured block is downgraded to allow. Audit-only context (`contextAction: allow`) is a deliberate default, not a failure path.
+- **Monotonic tool-call blocks, cooperative asks.** Configured tool-call blocks (delete deny and pre-execute detection rules) are re-checked through `tools.guard`, so an earlier waterfall listener cannot bypass them. Ask decisions remain cooperative: they can only ask while the chain still reaches them.
+- **No content leaves the process.** Scanning is local; audit events are sanitized; secrets never enter logs, display, or reports. Model output is scanned only after commit and is never blocked.
+- **Bounded work.** A scan cap (`detection.maxScanChars`, default 160000), one match per rule, and ring-buffer bounds keep hostile inputs from consuming unbounded resources; **the uncovered tail never passes silently** — it follows the strongest configured action (family/rule, or `contextAction` on context surfaces).
 
 ## Known limitations
 
-- **Detection gaps.** The rule library catches the ported vocabularies and their tolerant variants; novel phrasing, lookalike-Unicode encodings (NFKC normalization is tracked as future work), and multi-step attacks can evade it. The benchmark pins the measured floor (27/28 on the upstream dataset) so regressions are visible.
+- **Detection gaps.** The rule library is deterministic and vocabulary/matcher-bound; novel phrasing, unseen encodings, and multi-step attacks can evade it. NFKC, zero-width stripping, and confusable folding are implemented, but new token formats still need rules. The benchmark pins the upstream fixture at 27/28 and currently scores 1.000 on its 105 in-distribution samples; neither is a semantic guarantee.
 - **No model-level verdicts.** `dsh-defend` is deterministic; it never calls a model and cannot judge novel intent.
 - **Message rejection is silent.** `agent/pre-step` reject carries no reason to the model (the seam has no reason field); the audit event records the rule facts.
+- **Context is audit-only by default.** System-prompt and tool-description findings are logged but not enforced unless `contextAction` is set to `ask` or `block`. Tool descriptions are read from the current tool inventory at each pre-step and cached by content hash.
+- **Model output is audit-only.** Assistant output is observed after commit; the event records `enforced: false`. There is no redaction or blocking of model output.
+- **Images, OCR, audio, and binary payloads are not scanned.** Only text-bearing fields and attachment names are collected.
+- **Monotonic-guard scope.** Only the pre-execute tool-call block tier is backstopped by `tools.guard`; `agent/pre-step` and `tools/post-execute` blocks remain cooperative waterfall decisions. An earlier listener that returns without calling `next()` can skip them.
+- **External scanners are synchronous and in-process.** There is no async or ML integration hook; such classifiers must be added by another layer. A failing scanner or a malformed match is logged and skipped; the built-in scan continues.
 - **Session audit and the `ignorable` marker.** Since 0.4.2, audit on `0.2.3+` hosts is written as the plugin record `plugin:dsh-defend/detection`: the host's `appendPluginRecord` stamps `ignorable: true` at commit, so strict readers skip the unknown record instead of refusing the log (re-verified 2026-12-09 against the installed `0.2.3-alpha.4`: the record carries the marker and `checkSessionLog` reconstructs the log). `Session.append` on those lines still drops the options bag, so the old `defend/detection` path is no longer the default write; `0.1.x` and `0.2.0`–`0.2.2` have no marker-capable API and stay fail-closed-disabled before the first append unless `detection.allowUnmarkedAudit: true` explicitly accepts the hazard. **Migration note:** `defend/detection` events written before 0.4.2 keep their old type and are never rewritten, and new builds no longer write that type; strict hosts read old logs containing unmarked events exactly as before. See [issue #2](https://github.com/PerryLink/dsh-defend/issues/2).
 
 ## Development
 
 ```sh
-pnpm install        # node ^22.19 || >=24
-pnpm run typecheck  # tsc: src + tests against the local harness checkout
-pnpm run typecheck:ci  # tsc against the published 0.1.7-rc.2 types (no paths)
-pnpm test           # vitest: 112 tests, 10 suites (detection benchmark + rule-inventory check incl.)
+pnpm install        # node ^22.19 || >=24.9
+pnpm run lint
+pnpm run typecheck  # tsc: src + tests against the installed 0.3.0-rc.3 peers
+pnpm run typecheck:ci  # tsc against the published 0.3.0-rc.3 types (no paths)
+pnpm test           # vitest: 156 tests, 11 suites (6 Windows-only cases skip on POSIX)
 pnpm run build      # tsdown bundle + tsc declarations (lib/)
 pnpm run verify:self-contained  # dependency specs resolve from the registry
 pnpm run verify:artifacts       # built ESM face + shipped files present
+pnpm run check:readmes          # five-language README sync gate
 pnpm pack           # the published tarball
 ```
 
@@ -265,23 +276,15 @@ The red-team benchmark (per-category P/R/F1 over 105 samples, plus the 27/28 fix
 
 ## Interoperability with other DSH plugins
 
-Verified against **DSH `0.3.0-rc.1`** (the runtime this README ships for) and the high-star plugin set surveyed on 2026-10-05.
+This plugin registers listeners, a guard, a tool, a command, and a service; it registers no client slot, no HTTP route, and no patch override, and it does not patch prototypes, rewrite `process.env`, or replace the global fetch dispatcher. The exact shared surface is:
 
-This plugin **does not interfere** with other plugins, including the widely installed high-star ones:
-
-- **No tool-name collision.** Every tool is namespaced; no bare name owned by a shipped tool or another plugin is registered.
-- **No service-key collision.** It provides no service key at all, so it cannot collide on one.
+- **Tool and command names.** It registers one bare tool, `defend_report`, and one bare command, `defend`. Those are intentional public names; no collision has been observed in the DSH plugin ecosystem, but this is a compatibility choice, not a namespacing guarantee.
+- **Service key.** It provides exactly one service key, `ctx.defend`, as a deliberate public contract. A `defend` service collision with another plugin is possible and should be treated as a host-level configuration conflict.
 - **No slot collision.** It registers no client slot key, so it cannot contend for a `shadows-shipped-ui` seat.
 - **No HTTP route collision.** It registers no `webServer` prefix.
 - **No patch-layer collision.** The bundle patch only `insert`s its own row; it never overrides a built-in row's `config`.
-- **No global mutation.** It does not patch prototypes, rewrite `process.env`, or replace the global fetch dispatcher.
 
-**Shared event listeners are non-interfering by construction.** It observes the ordering-sensitive events `agent/pre-step`, `tools/post-execute`, `tools/pre-execute` with `ctx.on()` — Cordis's broadcast registration, where every listener runs and none can starve another. **Every listener here delegates through `next()`**, so the chain is never short-circuited, and a mutation is applied to the value `next()` produced rather than returned in its place:
-  - `agent/pre-step` — also used by `dsh-routing-suite` (7000★, 7 listeners), `modlens` (4122★), `dsh-purge` (3317★), `dsh-agent-teams` (1923★), `dsh-context` (1849★).
-  - `tools/post-execute` — also used by `cc-safety-net` (1576★).
-  - `tools/pre-execute` — also used by `cc-safety-net` (1576★).
-
-Static evidence: `dsh-plugin-doctor` K10–K13 report `pass` for every check on this repository.
+**Shared listeners follow Cordis event semantics, not a broadcast guarantee.** It registers waterfall listeners on `agent/pre-step`, `tools/pre-execute`, `tools/post-execute`, and `system-prompt/assemble`, an observer on `session/event`, and a `tools.guard` backstop. Waterfall listeners run in order and a later listener can be skipped when an earlier one claims the decision; clean/allow paths delegate through `next()`, while block/ask decisions deliberately stop the chain. Configured tool-call blocks are additionally enforced monotonically through `tools.guard`; ask decisions stay cooperative. The plugin does not assume other listeners ran. These seams are shared with other policy plugins (for example `dsh-routing-suite`, `modlens`, `dsh-purge`, `dsh-agent-teams`, `dsh-context`, and `cc-safety-net`), and a block decision is meant to win for that call.
 
 ## Topics
 
@@ -321,7 +324,7 @@ This project is part of the DeepSeek Harness plugin family from [PerryLink](http
 | **[dsh-contract-stance](https://github.com/PerryLink/dsh-contract-stance)** |  |
 | **[dsh-customs-doc-check](https://github.com/PerryLink/dsh-customs-doc-check)** |  |
 | **[dsh-data-quality](https://github.com/PerryLink/dsh-data-quality)** |  |
-| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🧊 FROZEN — see the repo README |
+| **[dsh-defend](https://github.com/PerryLink/dsh-defend)** | 🟢 Active — see the repo README |
 | **[dsh-demurrage-ledger](https://github.com/PerryLink/dsh-demurrage-ledger)** |  |
 | **[dsh-dida](https://github.com/PerryLink/dsh-dida)** |  |
 | **[dsh-doublecheck](https://github.com/PerryLink/dsh-doublecheck)** |  |
