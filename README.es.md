@@ -64,9 +64,9 @@ El sandbox oficial y el sistema de aprobación de DeepSeek Harness poseen la pue
 
 *Pipeline de detección principal: mensajes, argumentos y resultados convergen en un núcleo de escaneo; las comprobaciones de system prompt/descripciones y salida del modelo ya comprometida son solo auditoría. Cada acierto pasa por allow / ask / block y deja un evento saneado.*
 
-## Estado de mantenimiento: 🟢 DESCONGELADO (0.5.0)
+## Estado de mantenimiento: 🟢 DESCONGELADO (0.5.1)
 
-> **El desarrollo de funciones se reanudó el 2026-12-16.** 0.5.0 apunta a DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: cierra `pwsh` en Windows, `workingDirectory` en vivo y host no local, valores estructurados PTC, cola truncada y bloques monotónicos de `tools.guard`, y añade auditoría de system prompt/descripciones de herramientas, observación de solo lectura de la salida del assistant ya comprometida, el servicio de escaneo `ctx.defend` y sobrescrituras de acción por regla.
+> **El desarrollo de funciones se reanudó el 2026-12-16.** 0.5.0 apunta a DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: cierra `pwsh` en Windows, `workingDirectory` en vivo y host no local, valores estructurados PTC, cola truncada y bloques monotónicos de `tools.guard`, y añade auditoría de system prompt/descripciones de herramientas, observación de solo lectura de la salida del assistant ya comprometida, el servicio de escaneo `ctx.defend` y sobrescrituras de acción por regla. 0.5.1 reduce los prefijos protegidos del guard de borrado para que los espacios de trabajo bajo directorios de usuario y temporales normales sigan siendo limpiables; los directorios del sistema, las configuraciones sensibles y los directorios padre de los homes siguen protegidos.
 
 **Posicionamiento.** Este paquete posee la detección y auditoría deterministas de riesgos de contenido (prompt injection / jailbreak / secret). La ejecución y la política de permisos siguen en el sandbox oficial, el sistema de aprobación y `dsh-permission-rules`; `dsh-mask` posee el redactado/restauración; `dsh-auto-review` la revisión semántica de acciones; `dsh-security-pack` las comprobaciones de cadena de suministro previas a la instalación. Este paquete ya no compite por la capa de ejecución.
 
@@ -267,7 +267,7 @@ pnpm install        # node ^22.19 || >=24.9
 pnpm run lint
 pnpm run typecheck  # tsc: src + tests contra los peers instalados 0.3.0-rc.3
 pnpm run typecheck:ci  # tsc contra los tipos publicados 0.3.0-rc.3 (sin paths)
-pnpm test           # vitest: 156 tests, 11 suites (6 casos Windows-only se omiten en POSIX)
+pnpm test           # vitest: 158 tests, 11 suites (6 casos Windows-only se omiten en POSIX)
 pnpm run build      # tsdown bundle + declaraciones tsc (lib/)
 pnpm run verify:self-contained  # las dependencias resuelven desde el registry
 pnpm run verify:artifacts       # cara ESM compilada + archivos de publicación

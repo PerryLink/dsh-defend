@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-16
+
+### Fixed
+
+- The delete guard no longer prefix-protects parent directories that normally contain project workspaces (`/home`, `/Users`, `/var`, `/opt`, `/root`, `%USERPROFILE%\AppData`, and the Windows `Users` tree). Those exact parent roots, sensitive config directories, and system directories remain protected, so recursive cleanup inside a normal home or temporary workspace works again on macOS, Windows, and Linux. The same patch adds cross-platform regression tests and updates the README test count to 158.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added

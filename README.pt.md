@@ -64,9 +64,9 @@ O sandbox oficial e o sistema de aprovação do DeepSeek Harness detêm o gate d
 
 *Pipeline principal de detecção: mensagens, argumentos e resultados convergem em um núcleo de varredura; verificações de system prompt/descrições e saída já publicada do modelo são somente auditoria. Cada acerto passa por allow / ask / block e deixa um evento sanitizado.*
 
-## Status de manutenção: 🟢 DESCONGELADO (0.5.0)
+## Status de manutenção: 🟢 DESCONGELADO (0.5.1)
 
-> **O desenvolvimento de recursos foi retomado em 2026-12-16.** 0.5.0 mira DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: fecha `pwsh` no Windows, `workingDirectory` ao vivo e host não local, valores estruturados PTC, cauda truncada e blocos monotônicos de `tools.guard`, e adiciona auditoria de system prompt/descrições de ferramentas, observação somente leitura da saída do assistant já publicada, o serviço de varredura `ctx.defend` e sobrescritas de ação por regra.
+> **O desenvolvimento de recursos foi retomado em 2026-12-16.** 0.5.0 mira DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: fecha `pwsh` no Windows, `workingDirectory` ao vivo e host não local, valores estruturados PTC, cauda truncada e blocos monotônicos de `tools.guard`, e adiciona auditoria de system prompt/descrições de ferramentas, observação somente leitura da saída do assistant já publicada, o serviço de varredura `ctx.defend` e sobrescritas de ação por regra. 0.5.1 restringe os prefixos protegidos do guard de exclusão para que espaços de trabalho em diretórios de usuário e temporários comuns continuem removíveis; diretórios do sistema, configurações sensíveis e os diretórios pai dos homes permanecem protegidos.
 
 **Posicionamento.** Este pacote detém a detecção e auditoria determinísticas de riscos de conteúdo (prompt injection / jailbreak / secret). A execução e a política de permissões ficam com o sandbox oficial, o sistema de aprovação e `dsh-permission-rules`; `dsh-mask` detém a redação/restauração; `dsh-auto-review` a revisão semântica de ações; `dsh-security-pack` as verificações de cadeia de suprimentos antes da instalação. Este pacote não compete mais pela camada de execução.
 
@@ -267,7 +267,7 @@ pnpm install        # node ^22.19 || >=24.9
 pnpm run lint
 pnpm run typecheck  # tsc: src + tests contra os peers instalados 0.3.0-rc.3
 pnpm run typecheck:ci  # tsc contra os tipos publicados 0.3.0-rc.3 (sem paths)
-pnpm test           # vitest: 156 testes, 11 suítes (6 casos Windows-only ignorados no POSIX)
+pnpm test           # vitest: 158 testes, 11 suítes (6 casos Windows-only ignorados no POSIX)
 pnpm run build      # tsdown bundle + declarações tsc (lib/)
 pnpm run verify:self-contained  # as dependências resolvem do registry
 pnpm run verify:artifacts       # face ESM compilada + arquivos de publicação

@@ -76,6 +76,13 @@ describe('reviewDestructiveDelete — deny(两次事故的命令形态)', () => 
     expect(verdict?.reason).toContain('workspace root')
   })
 
+  it('rejects deleting the parent directory that contains the user home', () => {
+    const home = os.homedir()
+    const verdict = REVIEW(`rm -rf ${path.dirname(home)}`, path.join(home, 'dsh-defend-spec-home-workspace'))
+    expect(verdict?.kind).toBe('deny')
+    expect(verdict?.reason).toContain('protected')
+  })
+
   it('rejects piped recursion with unverifiable targets', () => {
     expect(REVIEW('Get-ChildItem | Remove-Item -Recurse', WORKSPACE)?.kind).toBe('deny')
   })
@@ -146,6 +153,11 @@ describe('reviewDestructiveDelete — allow(可静态核实的常规形态)', ()
     expect(REVIEW(`rm -rf ${WS}/node_modules/.cache`, WORKSPACE)).toBeUndefined()
     expect(REVIEW(`Remove-Item ${WS}/build-output -Recurse`, WORKSPACE)).toBeUndefined()
     expect(REVIEW(`rd /s /q ${WS}/old-logs`, WORKSPACE)).toBeUndefined()
+  })
+
+  it('allows workspaces underneath the user home directory', () => {
+    const homeWorkspace = path.join(os.homedir(), 'dsh-defend-spec-home-workspace')
+    expect(REVIEW(`rm -rf ${path.join(homeWorkspace, 'build')}`, homeWorkspace)).toBeUndefined()
   })
 
   it('allows dry-run forms (the demanded pre-delete verification)', () => {

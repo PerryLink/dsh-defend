@@ -111,9 +111,9 @@ system prompt / tool descriptions ── context scan (default audit-only)
                                      (rule id, family, severity, decision — never matched text)
 ```
 
-## Maintenance status: 🟢 UNFROZEN (0.5.0)
+## Maintenance status: 🟢 UNFROZEN (0.5.1)
 
-> **Feature work resumed on 2026-12-16.** 0.5.0 targets DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1. It closes the Windows `pwsh`, live `workingDirectory`/non-local-host, PTC structured-value, truncation-tail, and `tools.guard` gaps, and adds system-prompt/tool-description context auditing, read-only observation of committed assistant output, a `ctx.defend` scanner service, and per-rule action overrides.
+> **Feature work resumed on 2026-12-16.** 0.5.0 targets DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1. It closes the Windows `pwsh`, live `workingDirectory`/non-local-host, PTC structured-value, truncation-tail, and `tools.guard` gaps, and adds system-prompt/tool-description context auditing, read-only observation of committed assistant output, a `ctx.defend` scanner service, and per-rule action overrides. 0.5.1 narrows the delete guard's protected prefixes so workspaces under ordinary home and temporary directories remain cleanable; system directories, sensitive configs, and the parent roots of user homes stay protected.
 
 **Positioning.** This package owns deterministic content-risk detection and audit (prompt injection / jailbreak / secret). Execution and permission policy stay with the official sandbox, approval system, and `dsh-permission-rules`; `dsh-mask` owns redaction/restore; `dsh-auto-review` owns semantic action review; `dsh-security-pack` owns pre-install supply-chain checks. This package no longer competes for the execution layer.
 
@@ -262,7 +262,7 @@ pnpm install        # node ^22.19 || >=24.9
 pnpm run lint
 pnpm run typecheck  # tsc: src + tests against the installed 0.3.0-rc.3 peers
 pnpm run typecheck:ci  # tsc against the published 0.3.0-rc.3 types (no paths)
-pnpm test           # vitest: 156 tests, 11 suites (6 Windows-only cases skip on POSIX)
+pnpm test           # vitest: 158 tests, 11 suites (6 Windows-only cases skip on POSIX)
 pnpm run build      # tsdown bundle + tsc declarations (lib/)
 pnpm run verify:self-contained  # dependency specs resolve from the registry
 pnpm run verify:artifacts       # built ESM face + shipped files present

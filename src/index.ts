@@ -256,6 +256,12 @@ function resolveEnvToken(raw: string): string | undefined {
  * 受保护前缀:两次事故的实际受灾点 + 系统根。命中一律拦截,即便目标同时
  * 位于工作区内。家目录本身不在此列(前缀语义会误伤家目录下的合法工作区,
  * 如 C:\Users\<name>\source\repos),它由 exactProtected 精确匹配拦截。
+ * Parent directories that normally contain project workspaces (`/home`,
+ * `/Users`, `/var`, `/opt`, `%USERPROFILE%\AppData` and the Windows `Users`
+ * tree) are not prefix-protected: protecting them as prefixes would disable
+ * every legitimate recursive cleanup in a normal home or temp workspace.
+ * They remain protected as exact targets in exactProtected, so deleting a
+ * parent root itself is still refused while workspaces underneath stay usable.
  */
 function protectedPrefixes(): string[] {
   const home = os.homedir()
@@ -274,11 +280,10 @@ function protectedPrefixes(): string[] {
     path.join(home, '.npm'),
     path.join(home, '.pnpm-store'),
     path.join(home, '.cache'),
-    path.join(home, 'AppData'),
+    path.join(home, 'AppData', 'Roaming', 'PowerShell'),
     path.join(home, 'Documents', 'WindowsPowerShell'),
     path.join(temp, 'dsh-subprocess-'),                  // 8·16 崩溃的间接元凶(mkdtemp 前缀)
     path.join(root, 'Windows'),
-    path.join(root, 'Users'),
     path.join(root, 'ProgramData'),
     path.join(root, 'Program Files'),
     path.join(root, 'Program Files (x86)'),
@@ -288,14 +293,10 @@ function protectedPrefixes(): string[] {
     path.join(root, 'sbin'),
     path.join(root, 'lib'),
     path.join(root, 'lib64'),
-    path.join(root, 'var'),
     path.join(root, 'boot'),
     path.join(root, 'dev'),
     path.join(root, 'proc'),
     path.join(root, 'sys'),
-    path.join(root, 'opt'),
-    path.join(root, 'home'),
-    path.join(root, 'root'),
     path.join(root, 'Library'),
     path.join(root, 'System'),
     path.join(root, 'Applications'),
@@ -306,12 +307,24 @@ function protectedPrefixes(): string[] {
 }
 
 /**
- * 精确匹配的受保护路径:家目录本身(8·14 事故目标)与盘符根(仅拒绝完全相等
- * 的删除)。两者都不能做前缀 —— 前缀语义会误伤家目录下的合法工作区,
+ * 精确匹配的受保护路径:家目录本身(8·14 事故目标)、盘符根,以及通常
+ * 承载工作区的父目录(如 `/home`、`/Users`、`%USERPROFILE%\AppData`)。
+ * 仅拒绝完全相等的删除;不能做前缀 —— 前缀语义会误伤其下的合法工作区,
  * 盘符根作为前缀则会拦截整盘一切删除。
  */
 function exactProtected(): string[] {
-  return [os.homedir(), path.parse(os.homedir()).root]
+  const home = os.homedir()
+  const root = path.parse(home).root
+  return [
+    home,
+    root,
+    path.join(root, 'home'),
+    path.join(root, 'Users'),
+    path.join(root, 'var'),
+    path.join(root, 'opt'),
+    path.join(root, 'root'),
+    path.join(home, 'AppData'),
+  ]
 }
 
 /** Windows paths compare case-insensitively; POSIX paths remain case-sensitive. */
@@ -584,7 +597,7 @@ function reviewSimpleCommand(command: string, options: ReviewOptions = {}): Revi
       if (samePath(resolution.absolute, exact)) {
         return {
           kind: 'deny',
-          reason: `blocked dangerous recursive delete command: target ${JSON.stringify(target)} hits a protected path (the home directory/drive root itself: ${exact}).`
+          reason: `blocked dangerous recursive delete command: target ${JSON.stringify(target)} hits a protected path (${exact} itself).`
             + ' This is exactly how incident 8·14 recursively deleted the entire home directory — always refused. Verify the path-variable resolution and retry',
         }
       }
