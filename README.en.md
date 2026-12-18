@@ -15,7 +15,7 @@ Rules decide the known. Interception decides the rest — and everything is audi
 
 The DeepSeek Harness official sandbox and approval system own the execution-side delete gate; this package does not replace them and does not take execution authority. The detection layer covers the content risk the sandbox does not: **prompt injection / jailbreak** is identified before it reaches the model, and **secrets / credentials** are intercepted in tool arguments and tool results. Decisions still land on the official seams (deny / ask / block). The recursive-delete guard bundled here is a supplement ahead of the sandbox, not a second execution authority.
 
-Last verified on DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-16).
+Last verified on DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18).
 
 [简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
 
@@ -75,7 +75,7 @@ Rules decide the known. Interception decides the rest — and everything is audi
 
 | Surface | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verified 2026-12-16; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-16 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (verified 2026-12-18; peer ranges `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). On 0.2.3+ `Session.append` still cannot stamp non-surface events, but the host exposes `appendPluginRecord`, whose records carry `ignorable: true` by construction: session-log audit is written as `plugin:dsh-defend/detection` and is on by default. `0.1.x` and `0.2.0`–`0.2.2` stay fail-closed-disabled (`detection.allowUnmarkedAudit: true` explicitly restores the legacy path). Session format V4 has no `tool-result` content block — this plugin never produced one, and its two content walkers keep a **read-only** fallback for the retired V3 wrapper. Verified 2026-12-18 (dual typecheck rulers + full test suite + build + self-contained/artifacts gates + pack; exactly one copy of the host type graph). |
 | Node | `^22.19.0 \|\| >=24.9.0` |
 | Platforms | All (pure host; no native code, no network). The destructive-delete gate requires explicit absolute targets inside the live working directory (falling back to the session header only on old hosts), rejects non-local execution hosts, and keeps Windows drive/mount semantics. System prompt/tool description context defaults to audit-only |
 | Model | Any (detection runs before content reaches the model) |
@@ -111,9 +111,9 @@ system prompt / tool descriptions ── context scan (default audit-only)
                                      (rule id, family, severity, decision — never matched text)
 ```
 
-## Maintenance status: 🟢 UNFROZEN (0.5.1)
+## Maintenance status: 🟢 UNFROZEN (0.5.2)
 
-> **Feature work resumed on 2026-12-16.** 0.5.0 targets DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1. It closes the Windows `pwsh`, live `workingDirectory`/non-local-host, PTC structured-value, truncation-tail, and `tools.guard` gaps, and adds system-prompt/tool-description context auditing, read-only observation of committed assistant output, a `ctx.defend` scanner service, and per-rule action overrides. 0.5.1 narrows the delete guard's protected prefixes so workspaces under ordinary home and temporary directories remain cleanable; system directories, sensitive configs, and the parent roots of user homes stay protected.
+> **Feature work resumed on 2026-12-16.** 0.5.0 targets DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1. It closes the Windows `pwsh`, live `workingDirectory`/non-local-host, PTC structured-value, truncation-tail, and `tools.guard` gaps, and adds system-prompt/tool-description context auditing, read-only observation of committed assistant output, a `ctx.defend` scanner service, and per-rule action overrides. 0.5.2 narrows the delete guard's protected prefixes so workspaces under ordinary home and temporary directories remain cleanable; system directories, sensitive configs, and the parent roots of user homes stay protected.
 
 **Positioning.** This package owns deterministic content-risk detection and audit (prompt injection / jailbreak / secret). Execution and permission policy stay with the official sandbox, approval system, and `dsh-permission-rules`; `dsh-mask` owns redaction/restore; `dsh-auto-review` owns semantic action review; `dsh-security-pack` owns pre-install supply-chain checks. This package no longer competes for the execution layer.
 
@@ -260,8 +260,8 @@ The pure scanner is also published as the `dsh-defend/detect` subpath (`buildSca
 ```sh
 pnpm install        # node ^22.19 || >=24.9
 pnpm run lint
-pnpm run typecheck  # tsc: src + tests against the installed 0.3.0-rc.3 peers
-pnpm run typecheck:ci  # tsc against the published 0.3.0-rc.3 types (no paths)
+pnpm run typecheck  # tsc: src + tests against the installed 0.3.0-rc.4 peers
+pnpm run typecheck:ci  # tsc against the published 0.3.0-rc.4 types (no paths)
 pnpm test           # vitest: 158 tests, 11 suites (6 Windows-only cases skip on POSIX)
 pnpm run build      # tsdown bundle + tsc declarations (lib/)
 pnpm run verify:self-contained  # dependency specs resolve from the registry

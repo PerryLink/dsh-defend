@@ -12,7 +12,7 @@
 
 *规则裁决已知的，拦截裁决其余的——一切都有审计。*
 
-最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-16）。
+最近一次核验：DeepSeek Harness `dsh-v0.3.0-rc.4`（2026-12-18）。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
@@ -73,7 +73,7 @@ DeepSeek Harness 的官方 sandbox 与审批系统负责执行层面的删除拦
 
 | 方面 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3`（2026-12-16 核验；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`）。0.2.3+ 的 `Session.append` 仍无法给非表面事件盖章，但宿主提供 `appendPluginRecord`，它提交的插件记录自带 `ignorable: true`：会话日志审计以 `plugin:dsh-defend/detection` 记录写入并默认开启；`0.1.x` 与 `0.2.0`–`0.2.2` 仍失败关闭式停用（`detection.allowUnmarkedAudit: true` 可显式恢复旧路径）。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退。已于 2026-12-16 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4`（2026-12-18 核验；peer 范围 `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`）。0.2.3+ 的 `Session.append` 仍无法给非表面事件盖章，但宿主提供 `appendPluginRecord`，它提交的插件记录自带 `ignorable: true`：会话日志审计以 `plugin:dsh-defend/detection` 记录写入并默认开启；`0.1.x` 与 `0.2.0`–`0.2.2` 仍失败关闭式停用（`detection.allowUnmarkedAudit: true` 可显式恢复旧路径）。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退。已于 2026-12-18 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
 | Node | `^22.19.0 \|\| >=24.9.0` |
 | 平台 | 全部（纯 host；无原生代码、无网络）。破坏性删除守卫要求目标为实时工作目录内的显式绝对路径（旧宿主才回退到 session header），非本地执行 host 一律拒绝；保留 Windows 盘符/挂载语义。system prompt/工具描述上下文默认只审计 |
 | 模型 | 任意（检测发生在内容到达模型之前） |
@@ -109,9 +109,9 @@ system prompt / 工具描述 ── 上下文扫描（默认只审计）
                                  （规则 id/类别/严重度/决策——从不含匹配文本）
 ```
 
-## 维护状态：🟢 已解冻（0.5.1）
+## 维护状态：🟢 已解冻（0.5.2）
 
-> **2026-12-16 起恢复功能开发。** 0.5.0 面向 DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1，补齐 Windows `pwsh`、实时 `workingDirectory` 与非本地 host、PTC 结构化值、截断尾部与 `tools.guard` 单调块，并新增 system prompt / 工具描述上下文审计、已提交 assistant 输出的只读审计、`ctx.defend` 扫描服务与按规则动作覆盖。0.5.1 收窄删除守卫的受保护前缀：正常家目录和临时目录下的工作区恢复可清理，系统目录、敏感配置与用户家目录的父级仍受保护。
+> **2026-12-16 起恢复功能开发。** 0.5.0 面向 DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1，补齐 Windows `pwsh`、实时 `workingDirectory` 与非本地 host、PTC 结构化值、截断尾部与 `tools.guard` 单调块，并新增 system prompt / 工具描述上下文审计、已提交 assistant 输出的只读审计、`ctx.defend` 扫描服务与按规则动作覆盖。0.5.2 收窄删除守卫的受保护前缀：正常家目录和临时目录下的工作区恢复可清理，系统目录、敏感配置与用户家目录的父级仍受保护。
 
 **定位。** 本包负责确定性的内容风险检测与审计（prompt injection / jailbreak / secret）。执行与权限决策继续交给官方 sandbox、审批系统与 `dsh-permission-rules`；脱敏/恢复由 `dsh-mask` 负责；语义动作评审由 `dsh-auto-review` 负责；安装前供应链检查由 `dsh-security-pack` 负责。本包不再与它们争夺执行层。
 
@@ -265,8 +265,8 @@ Remove-Item -Recurse
 ```sh
 pnpm install        # node ^22.19 || >=24.9
 pnpm run lint
-pnpm run typecheck  # tsc：src + tests，对照安装的 0.3.0-rc.3 peers
-pnpm run typecheck:ci  # tsc：对照已发布的 0.3.0-rc.3 类型（无 paths）
+pnpm run typecheck  # tsc：src + tests，对照安装的 0.3.0-rc.4 peers
+pnpm run typecheck:ci  # tsc：对照已发布的 0.3.0-rc.4 类型（无 paths）
 pnpm test           # vitest：158 个测试、11 个套件（6 个 Windows-only 用例在 POSIX 跳过）
 pnpm run build      # tsdown bundle + tsc 声明（lib/）
 pnpm run verify:self-contained  # 依赖声明全部来自 registry

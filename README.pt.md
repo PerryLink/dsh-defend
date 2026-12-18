@@ -12,7 +12,7 @@
 
 *Regras decidem o conhecido. A interceptação decide o resto — e tudo fica auditado.*
 
-Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.3` (2026-12-16).
+Última verificação: DeepSeek Harness `dsh-v0.3.0-rc.4` (2026-12-18).
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
@@ -64,9 +64,9 @@ O sandbox oficial e o sistema de aprovação do DeepSeek Harness detêm o gate d
 
 *Pipeline principal de detecção: mensagens, argumentos e resultados convergem em um núcleo de varredura; verificações de system prompt/descrições e saída já publicada do modelo são somente auditoria. Cada acerto passa por allow / ask / block e deixa um evento sanitizado.*
 
-## Status de manutenção: 🟢 DESCONGELADO (0.5.1)
+## Status de manutenção: 🟢 DESCONGELADO (0.5.2)
 
-> **O desenvolvimento de recursos foi retomado em 2026-12-16.** 0.5.0 mira DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: fecha `pwsh` no Windows, `workingDirectory` ao vivo e host não local, valores estruturados PTC, cauda truncada e blocos monotônicos de `tools.guard`, e adiciona auditoria de system prompt/descrições de ferramentas, observação somente leitura da saída do assistant já publicada, o serviço de varredura `ctx.defend` e sobrescritas de ação por regra. 0.5.1 restringe os prefixos protegidos do guard de exclusão para que espaços de trabalho em diretórios de usuário e temporários comuns continuem removíveis; diretórios do sistema, configurações sensíveis e os diretórios pai dos homes permanecem protegidos.
+> **O desenvolvimento de recursos foi retomado em 2026-12-16.** 0.5.0 mira DeepSeek Harness `0.3.0-rc.3` / Cordis 4.2.1: fecha `pwsh` no Windows, `workingDirectory` ao vivo e host não local, valores estruturados PTC, cauda truncada e blocos monotônicos de `tools.guard`, e adiciona auditoria de system prompt/descrições de ferramentas, observação somente leitura da saída do assistant já publicada, o serviço de varredura `ctx.defend` e sobrescritas de ação por regra. 0.5.2 restringe os prefixos protegidos do guard de exclusão para que espaços de trabalho em diretórios de usuário e temporários comuns continuem removíveis; diretórios do sistema, configurações sensíveis e os diretórios pai dos homes permanecem protegidos.
 
 **Posicionamento.** Este pacote detém a detecção e auditoria determinísticas de riscos de conteúdo (prompt injection / jailbreak / secret). A execução e a política de permissões ficam com o sandbox oficial, o sistema de aprovação e `dsh-permission-rules`; `dsh-mask` detém a redação/restauração; `dsh-auto-review` a revisão semântica de ações; `dsh-security-pack` as verificações de cadeia de suprimentos antes da instalação. Este pacote não compete mais pela camada de execução.
 
@@ -88,7 +88,7 @@ Este plugin faz parte da [família de plugins DSH](https://github.com/PerryLink)
 
 | Superfície | Status |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.3.0-rc.3` (verificado em 2026-12-16; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-16 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
+| Harness | DeepSeek Harness `dsh-v0.3.0-rc.4` (verificado em 2026-12-18; intervalos de peer `>=0.1.2-rc.1 <0.2.0 \|\| >=0.1.5-alpha.1 <0.2.0 \|\| >=0.1.6-0 <0.2.0 \|\| >=0.1.7-0 <0.2.0 \|\| >=0.2.0-0 <0.4.0-0 \|\| >=0.2.1-0 <0.4.0-0 \|\| >=0.2.2-0 <0.4.0-0 \|\| >=0.2.3-0 <0.4.0-0 \|\| >=0.3.0-0 <0.4.0-0`). Em 0.2.3+ o `Session.append` ainda não consegue estampar eventos não-superfície, mas o host expõe `appendPluginRecord`, cujos registros carregam `ignorable: true` por construção: a auditoria do log de sessão é gravada como `plugin:dsh-defend/detection` e fica ativa por padrão. `0.1.x` e `0.2.0`–`0.2.2` continuam desabilitados fail-closed (`detection.allowUnmarkedAudit: true` restaura explicitamente o caminho antigo). O formato de sessão V4 não tem mais bloco `tool-result` — este plugin nunca o produziu, e seus dois walkers de conteúdo mantêm um fallback **somente leitura** para o wrapper V3 aposentado. Verificado em 2026-12-18 (typecheck duplo + suíte completa + build + portas self-contained/artifacts + pack; uma única cópia do grafo de tipos do host). |
 | Node | `^22.19.0 \|\| >=24.9.0` |
 | Plataformas | Todas (somente host; sem código nativo, sem rede). A guarda de exclusão destrutiva exige destinos absolutos explícitos dentro do diretório de trabalho vivo (apenas em hosts antigos cai para o header da sessão), recusa hosts de execução não locais e mantém a semântica de unidade/montagem do Windows. O contexto de system prompt/descrições de ferramentas é somente auditoria por padrão |
 | Modelo | Qualquer (a detecção ocorre antes de o conteúdo chegar ao modelo) |
@@ -265,8 +265,8 @@ O scanner puro também é publicado como subcaminho `dsh-defend/detect` (`buildS
 ```sh
 pnpm install        # node ^22.19 || >=24.9
 pnpm run lint
-pnpm run typecheck  # tsc: src + tests contra os peers instalados 0.3.0-rc.3
-pnpm run typecheck:ci  # tsc contra os tipos publicados 0.3.0-rc.3 (sem paths)
+pnpm run typecheck  # tsc: src + tests contra os peers instalados 0.3.0-rc.4
+pnpm run typecheck:ci  # tsc contra os tipos publicados 0.3.0-rc.4 (sem paths)
 pnpm test           # vitest: 158 testes, 11 suítes (6 casos Windows-only ignorados no POSIX)
 pnpm run build      # tsdown bundle + declarações tsc (lib/)
 pnpm run verify:self-contained  # as dependências resolvem do registry

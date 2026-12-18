@@ -65,8 +65,8 @@ minimumReleaseAgeExclude:
 # (override key range -> the very version the devDeps already name) and keep one
 # copy of each. Same recipe as dsh-github/dsh-doublecheck.
 overrides:
-  '@deepseek-ai/dsh-agent@>=0.3.0-0 <0.4.0-0': 0.3.0-rc.3
-  '@deepseek-ai/dsh-llm@>=0.3.0-0 <0.4.0-0': 0.3.0-rc.3
+  '@deepseek-ai/dsh-agent@>=0.3.0-0 <0.4.0-0': 0.3.0-rc.4
+  '@deepseek-ai/dsh-llm@>=0.3.0-0 <0.4.0-0': 0.3.0-rc.4
 verifyDepsBeforeRun: false
 # The exact alpha pins are published inside the 24h minimum-release-age
 # window by design (every batch pins the newest published line); the
