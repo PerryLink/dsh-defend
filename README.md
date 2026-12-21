@@ -1,3 +1,5 @@
+> **状态：合并收口（Merge）** — 防护规则已规划并入 dsh-security-pack（维持 dsh-security-pack -> dsh-mask 管线顺序），独立仓库停止新功能迭代。
+
 <div align="center">
 
 <picture>
