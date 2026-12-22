@@ -1,6 +1,6 @@
 {
   "name": "dsh-defend",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Prompt-injection, jailbreak, and secret-leak defense for DeepSeek Harness: deterministic Aho-Corasick/regex scanning across messages, prompts, tools, and outputs with allow/ask/block guards, audit records, defend_report, and /defend commands.",
   "repository": {
     "type": "git",
