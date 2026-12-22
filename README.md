@@ -42,6 +42,10 @@ dsh plugin --profile <name> add dsh-defend
 
 <!-- star-cta -->
 
+<!-- automd:npm-downloads -->
+> npm 累计下载量：**20,557**（2026-08-16 至 2026-12-21，[官方 API 核验](https://api.npmjs.org/downloads/point/2026-08-16:2026-12-21/dsh-defend)；npm 官方口径，含 CI/镜像/爬虫）
+<!-- /automd:npm-downloads -->
+
 ## What is dsh-defend?
 
 DeepSeek Harness 的提示注入、越狱与密钥泄露防护。

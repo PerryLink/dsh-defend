@@ -41,6 +41,10 @@ dsh plugin --profile <name> add dsh-defend
 
 <sub>Community plugin, not affiliated with DeepSeek. Canonical repository: <https://github.com/PerryLink/dsh-defend> (Gitee is a mirror).</sub>
 
+<!-- automd:npm-downloads -->
+> npm total downloads: **20,557** (2026-08-16 to 2026-12-21, [official API](https://api.npmjs.org/downloads/point/2026-08-16:2026-12-21/dsh-defend); raw npm count incl. CI/mirrors/bots)
+<!-- /automd:npm-downloads -->
+
 ## Install & uninstall
 
 - **git channel** (latest `main`): `dsh plugin --profile web add github:PerryLink/dsh-defend` — the `prepare` script builds with production dependencies only.

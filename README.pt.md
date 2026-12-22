@@ -40,6 +40,10 @@ dsh plugin --profile <name> add dsh-defend
 
 <!-- star-cta -->
 
+<!-- automd:npm-downloads -->
+> Downloads acumulados no npm: **20,557** (2026-08-16 a 2026-12-21, [API oficial](https://api.npmjs.org/downloads/point/2026-08-16:2026-12-21/dsh-defend); contagem bruta do npm incl. CI/espelhos/bots)
+<!-- /automd:npm-downloads -->
+
 ## Instalação e desinstalação
 
 - **Canal git** (último `main`): `dsh plugin --profile web add github:PerryLink/dsh-defend` — o script `prepare` compila apenas com dependências de produção.
