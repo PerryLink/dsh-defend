@@ -1,4 +1,5 @@
-> **状态：合并收口（Merge）** — 防护规则已规划并入 dsh-security-pack（维持 dsh-security-pack -> dsh-mask 管线顺序），独立仓库停止新功能迭代。
+> **状态说明（2026-12-26 校准）**：核心防护能力已规划并入 `dsh-security-pack`（维持 `dsh-security-pack -> dsh-mask` 管线顺序），本独立仓保持兼容维护（已核验 `DSH 0.4.0-alpha.1`）但停止新功能迭代；新装用户建议优先选用 `dsh-security-pack`。  
+> **前 5 分钟无焦虑验活卡**：① 安装后默认拦截已知提示注入与密钥泄露，且删除守卫会无条件拒绝相对路径与非本地 SSH 路径；② 首次测试可在安全目录发一条含占位密钥（如 `sk-test-1234567890`）的消息验证拦截审计记录；③ 遇到 `agent/pre-step` 拦截时，可在会话审计事件 `plugin:dsh-defend/detection` 查看命中的具体规则 ID。
 
 <div align="center">
 
@@ -8,7 +9,6 @@
 </picture>
 
 # 🛡️ dsh-defend
-- **1024 商店渠道**：先 `npm i -g dsh1024`，再 `dsh1024 plugin --profile web add dsh-defend`（计入 [deepseek1024.com](https://deepseek1024.com) 安装排行）。
 
 **DeepSeek Harness 的提示注入、越狱与密钥泄露防护。**
 
@@ -142,6 +142,8 @@ dsh plugin --profile web add dsh-defend
 
 # 2. 重启并核实行
 dsh --profile web --dump-config | grep -A3 'id: dsh-defend'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String -Pattern 'id: dsh-defend' -Context 0,3
 ```
 
 ## 安装与卸载

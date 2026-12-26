@@ -52,6 +52,10 @@ dsh plugin --profile <name> add dsh-defend
 - **tarball channel**: `pnpm pack` in this repo, then `dsh plugin --profile web add ./dsh-defend-<version>.tgz`.
 - **uninstall**: `dsh plugin --profile web remove dsh-defend` (or remove the row from the profile patch).
 
+> **First-5-Minute Verification**:
+> - **Quick check**: After restarting your profile, open **Plugins → Installed** to confirm `dsh-defend` is `Running`, or send a harmless test prompt containing a synthetic secret pattern (e.g., `sk-test-000000000000000000000000`) to verify interception & audit logging.
+> - **Scope**: Complements (does not replace) the official DSH sandbox and approval gate — covers prompt injection, jailbreak, and secret leakage before model/tool boundaries.
+
 ## ⭐ If it helps you
 
 This plugin is one of the [95-plugin DSH family](https://github.com/PerryLink) (all Apache-2.0). If it is useful, **a star helps the next person find it** — nothing is gated behind it.
@@ -142,6 +146,8 @@ dsh plugin --profile web add dsh-defend
 
 # 2. restart and verify the row
 dsh --profile web --dump-config | grep -A3 'id: dsh-defend'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String -Pattern 'id: dsh-defend' -Context 0,3
 ```
 
 ### Examples

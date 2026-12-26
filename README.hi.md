@@ -6,7 +6,6 @@
 </picture>
 
 # 🛡️ dsh-defend
-- **1024 स्टोर चैनल**: एक बार `npm i -g dsh1024`, फिर `dsh1024 plugin --profile web add dsh-defend` ([deepseek1024.com](https://deepseek1024.com) इंस्टॉल रैंकिंग में गिना जाता है)।
 
 **DeepSeek Harness के लिए प्रॉम्प्ट-इंजेक्शन, जेलब्रेक और सीक्रेट-लीक सुरक्षा।**
 
@@ -147,6 +146,8 @@ dsh plugin --profile web add dsh-defend
 
 # 2. पुनः आरंभ करें और पंक्ति सत्यापित करें
 dsh --profile web --dump-config | grep -A3 'id: dsh-defend'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String 'id: dsh-defend'
 ```
 
 ### उदाहरण

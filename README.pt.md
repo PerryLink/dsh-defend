@@ -6,7 +6,6 @@
 </picture>
 
 # 🛡️ dsh-defend
-- **Canal 1024 store**: `npm i -g dsh1024` uma vez, depois `dsh1024 plugin --profile web add dsh-defend` (conta para o ranking de instalações do [deepseek1024.com](https://deepseek1024.com)).
 
 **Defesa contra injeção de prompts, jailbreak e vazamento de segredos para o DeepSeek Harness.**
 
@@ -147,6 +146,8 @@ dsh plugin --profile web add dsh-defend
 
 # 2. reinicie e verifique a linha
 dsh --profile web --dump-config | grep -A3 'id: dsh-defend'
+# Windows PowerShell
+dsh --profile web --dump-config | Select-String 'id: dsh-defend'
 ```
 
 ### Exemplos
