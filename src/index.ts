@@ -1297,9 +1297,16 @@ export function apply(ctx: Context, config: Config): void {
     }, { prepend: true })
 
     // 3. 进入模型的消息(agent/pre-step)——block 时 reject 本步。
+    const fiberSignal = (ctx as { fiber?: { signal?: AbortSignal } }).fiber?.signal
+    const fuseSignal = (sig: AbortSignal): AbortSignal =>
+      fiberSignal !== undefined && typeof AbortSignal.any === 'function'
+        ? AbortSignal.any([sig, fiberSignal])
+        : sig
+
     ctx.on('agent/pre-step', async (payload, next): Promise<PreStepDecision> => {
       const decision = await next()
       if (decision.kind !== 'enter') return decision
+      const effectiveSignal = fuseSignal(payload.signal)
       const session = payload.agent.session
       if (detection.scanContexts ?? true) {
         const toolsService = ctx.get('tools') as unknown as {
@@ -1319,7 +1326,7 @@ export function apply(ctx: Context, config: Config): void {
             collected: toolDescriptionsText(definitions, maxScanChars),
             agent: payload.agent,
             session,
-            signal: payload.signal,
+            signal: effectiveSignal,
             turn: payload.turn,
             step: payload.step,
           })
@@ -1344,7 +1351,7 @@ export function apply(ctx: Context, config: Config): void {
         const reason = coverageReason(report)
         logger.warn(`scan budget exhausted in pre-step messages (${report.scannedLength} chars scanned)`)
         if (effective.action === 'block') return Promise.resolve({ kind: 'reject' })
-        return ask(payload.agent, 'agent-message', reason, payload.signal, {
+        return ask(payload.agent, 'agent-message', reason, effectiveSignal, {
           displayReason: {
             en: reason,
             zh: `dsh-defend: 输入超过扫描上限（${report.scannedLength} 字符），其余内容未扫描`,
@@ -1360,7 +1367,7 @@ export function apply(ctx: Context, config: Config): void {
         return Promise.resolve({ kind: 'reject' })
       }
       const reason = `dsh-defend: message contains a ${family} match (rule ${top.ruleId})`
-      return ask(payload.agent, 'agent-message', reason, payload.signal, {
+      return ask(payload.agent, 'agent-message', reason, effectiveSignal, {
         displayReason: {
           en: reason,
           zh: `dsh-defend: 入站消息命中 ${family}（规则 ${top.ruleId}）`,
