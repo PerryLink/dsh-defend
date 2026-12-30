@@ -30,6 +30,7 @@ import type { PostToolDecision, PreToolDecision, ToolDefinition, ToolExecution }
 import type { ApprovalService } from '@deepseek-ai/dsh-user-approval'
 import type { Session } from '@deepseek-ai/dsh-session'
 import type {} from '@deepseek-ai/dsh-system-prompt'
+import { isFiberLive, registerSafeEffect } from '@perrylink/dsh-core/runtime/lifecycle'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -888,8 +889,7 @@ export function apply(ctx: Context, config: Config): void {
   // Consumer: the guard consumes the tools/agent waterfalls (pre/post-execute, pre-step) and the optional approval service to render its deny/ask decisions.
   // 放行路径永远透传(绝不占据决策槽);拦截路径不调用 next(),瀑布止于本门禁。
   ctx.on('tools/pre-execute', (exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision> => {
-    const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-    if (f?.isDisposed || f?.signal?.aborted) return next()
+    if (!isFiberLive(ctx)) return next()
     const verdict = deleteVerdict(exec)
     if (verdict === undefined) return next()
     logger.warn(`blocked destructive delete on tool ${JSON.stringify(exec.name)}: ${verdict.reason}`)
@@ -901,14 +901,12 @@ export function apply(ctx: Context, config: Config): void {
   // cooperative by design because DSH gives guards no ask result.
   if (action === 'deny') {
     ctx.inject(['tools'], (scope) => {
-      const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
+      if (!isFiberLive(ctx) || !isFiberLive(scope)) return
       const tools = scope.get('tools') as unknown as {
         guard?: (guard: (execution: Readonly<ToolExecution>) => string | { reason: string } | undefined) => () => void
       } | undefined
       if (typeof tools?.guard !== 'function') return
-      scope.effect(() => tools.guard!((execution) => deleteVerdict(execution)?.reason), 'dsh-defend: monotonic delete guard')
+      registerSafeEffect(scope, () => tools.guard!((execution) => deleteVerdict(execution)?.reason), 'dsh-defend: monotonic delete guard')
     })
   }
 
@@ -1142,10 +1140,9 @@ export function apply(ctx: Context, config: Config): void {
     }
 
     ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
-      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (f?.isDisposed || f?.signal?.aborted) return next()
+      if (!isFiberLive(ctx)) return next()
       const presentation = await next()
-      if (f?.isDisposed || f?.signal?.aborted) return presentation
+      if (!isFiberLive(ctx)) return presentation
       if (!(detection.scanContexts ?? true)) return presentation
       if (context.agent === undefined || context.session === undefined) return presentation
       const checked = await scanContextSurface({
@@ -1162,8 +1159,7 @@ export function apply(ctx: Context, config: Config): void {
 
     // 1. 工具参数(进入执行体的模型生成参数)——deny/ask 走 pre-execute 决策。
     ctx.on('tools/pre-execute', (exec, next): Promise<PreToolDecision> => {
-      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (f?.isDisposed || f?.signal?.aborted) return next()
+      if (!isFiberLive(ctx)) return next()
       const outcome = scanCollected(argumentsText(exec.arguments, maxScanChars))
       argumentScanCache.set(exec, outcome ?? null)
       if (outcome === undefined) return next()
@@ -1216,8 +1212,7 @@ export function apply(ctx: Context, config: Config): void {
     // 2. 工具结果。先扫描 dispatch 结果以在下游 spill/脱敏写入前拦截，再在下游
     // 决策完成后扫描最终模型可见内容；两者都只在文本确实变化时执行。
     ctx.on('tools/post-execute', async (exec, result, next): Promise<PostToolDecision> => {
-      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (f?.isDisposed || f?.signal?.aborted) return next()
+      if (!isFiberLive(ctx)) return next()
       const session = exec.agent?.session
       const rawCollected = resultText(result, maxScanChars)
       const rawOutcome = scanCollected(rawCollected)
@@ -1311,9 +1306,8 @@ export function apply(ctx: Context, config: Config): void {
     // 3. 进入模型的消息(agent/pre-step)——block 时 reject 本步。
     // Avoid AbortSignal.any([shortLived, longLivedFiberSignal]) memory leaks in Node 24/26
     // (DSH 0.4.1 SEAM-G12): link a per-step AbortController and detach listeners in finally.
-    const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-    const fiberSignal = fiber?.signal
-    if (fiber?.isDisposed || fiberSignal?.aborted) return
+    const fiberSignal = (ctx as { fiber?: { signal?: AbortSignal } }).fiber?.signal
+    if (!isFiberLive(ctx)) return
     const withScopedSignal = async <T>(
       sig: AbortSignal,
       fn: (effectiveSignal: AbortSignal) => Promise<T>,
@@ -1335,8 +1329,7 @@ export function apply(ctx: Context, config: Config): void {
     }
 
     ctx.on('agent/pre-step', async (payload, next): Promise<PreStepDecision> => {
-      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (f?.isDisposed || f?.signal?.aborted) return next()
+      if (!isFiberLive(ctx)) return next()
       const decision = await next()
       if (decision.kind !== 'enter') return decision
       return withScopedSignal(payload.signal, async (effectiveSignal): Promise<PreStepDecision> => {
@@ -1417,8 +1410,7 @@ export function apply(ctx: Context, config: Config): void {
     // Recording `allow` with `enforced: false` is the honest action; the
     // matched rule and severity remain visible in the audit record.
     ctx.on('session/event', (session, event) => {
-      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (f?.isDisposed || f?.signal?.aborted) return
+      if (!isFiberLive(ctx)) return
       if (!(detection.scanModelOutput ?? true)) return
       if (event.type !== 'assistant/message') return
       const outcome = scanCollected(messagesText([event.data.message], maxScanChars))
@@ -1446,14 +1438,12 @@ export function apply(ctx: Context, config: Config): void {
     // ask result, so only `block` actions (including critical secrets and
     // rule overrides) are enforced here. Ask remains in the waterfall.
     ctx.inject(['tools'], (scope) => {
-      const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-      if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
+      if (!isFiberLive(ctx) || !isFiberLive(scope)) return
       const tools = scope.get('tools') as unknown as {
         guard?: (guard: (execution: Readonly<ToolExecution>) => string | undefined) => () => void
       } | undefined
       if (typeof tools?.guard !== 'function') return
-      scope.effect(() => tools.guard!((exec) => {
+      registerSafeEffect(scope, () => tools.guard!((exec) => {
         let outcome = argumentScanCache.get(exec)
         if (outcome === undefined) {
           outcome = scanCollected(argumentsText(exec.arguments, maxScanChars)) ?? null
@@ -1536,21 +1526,17 @@ export function apply(ctx: Context, config: Config): void {
         },
       })
       ctx.inject(['tools'], (scope) => {
-        const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-        const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-        if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
+        if (!isFiberLive(ctx) || !isFiberLive(scope)) return
         const tools = scope.get('tools') as import('@deepseek-ai/dsh-tools').ToolRuntime
-        scope.effect(() => tools.register(tool), 'dsh-defend: defend_report tool')
+        registerSafeEffect(scope, () => tools.register(tool), 'dsh-defend: defend_report tool')
       })
     }
     if (config.registerCommand ?? true) {
       ctx.inject(['commands'], (scope) => {
-        const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-        const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
-        if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
+        if (!isFiberLive(ctx) || !isFiberLive(scope)) return
         const commands = scope.get('commands')
         if (commands === undefined) return
-        scope.effect(() => commands.register({
+        registerSafeEffect(scope, () => commands.register({
         name: 'defend',
         description: 'Show dsh-defend detection statistics, recent matches, or diagnostics (/defend doctor)',
         handler: (invocation) => {

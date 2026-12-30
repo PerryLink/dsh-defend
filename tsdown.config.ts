@@ -26,6 +26,6 @@ export default defineConfig({
     // No dependency may come in from node_modules: the host half bundles
     // nothing because it needs nothing at runtime beyond node: builtins.
     onlyBundle: [],
-    neverBundle: [/^node:/],
+    neverBundle: [/^node:/, /^@perrylink\/dsh-core(?:\/|$)/],
   },
 })
