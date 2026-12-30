@@ -1,4 +1,4 @@
-> **状态说明（2026-12-26 校准）**：核心防护能力已规划并入 `dsh-security-pack`（维持 `dsh-security-pack -> dsh-mask` 管线顺序），本独立仓保持兼容维护（已核验 `DSH 0.4.0-alpha.1`）但停止新功能迭代；新装用户建议优先选用 `dsh-security-pack`。  
+> **状态说明（2026-12-29 校准）**：核心防护能力已规划并入 `dsh-security-pack`（维持 `dsh-security-pack -> dsh-mask` 管线顺序），本独立仓保持兼容维护（已对齐 `DSH 0.4.1-alpha.1` 与默认 PTC `run_code` 扫描）但停止新功能迭代；新装用户建议优先选用 `dsh-security-pack`。  
 > **前 5 分钟无焦虑验活卡**：① 安装后默认拦截已知提示注入与密钥泄露，且删除守卫会无条件拒绝相对路径与非本地 SSH 路径；② 首次测试可在安全目录发一条含占位密钥（如 `sk-test-1234567890`）的消息验证拦截审计记录；③ 遇到 `agent/pre-step` 拦截时，可在会话审计事件 `plugin:dsh-defend/detection` 查看命中的具体规则 ID。
 
 <div align="center">
@@ -14,14 +14,14 @@
 
 *规则裁决已知的，拦截裁决其余的——一切都有审计。*
 
-最近一次核验：DeepSeek Harness `dsh-v0.4.0-alpha.1`（2026-12-24）。
+最近一次核验：DeepSeek Harness `dsh-v0.4.1-alpha.1`（2026-12-29）。
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Gitee](https://img.shields.io/badge/Gitee-mirror-c71d23?logo=gitee)](https://gitee.com/perrylink/dsh-defend)
 [![DSH plugin](https://img.shields.io/badge/dsh--plugin-✅-green)](https://github.com/topics/dsh-plugin)
 [![dsh-doctor](https://raw.githubusercontent.com/PerryLink/dsh-clinic/main/badges/PerryLink__dsh-defend.svg)](https://github.com/PerryLink/dsh-clinic#已验证徽章)
 [![DSH Market](https://raw.githubusercontent.com/2BingLing/dsh-market/master/assets/readme/badge-listed-zh.svg)](https://dsh.market/)
-[![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-brightgreen.svg)](#)
+[![Node](https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?style=flat-square&labelColor=2B3245)](#兼容性)
 [![CI](https://img.shields.io/github/actions/workflow/status/PerryLink/dsh-defend/ci.yml?branch=main&label=CI)](https://github.com/PerryLink/dsh-defend/actions)
 [![Version](https://img.shields.io/github/v/tag/PerryLink/dsh-defend?label=version)](https://github.com/PerryLink/dsh-defend/releases)
 [![npm version](https://img.shields.io/npm/v/dsh-defend)](https://www.npmjs.com/package/dsh-defend)
@@ -79,8 +79,8 @@ DeepSeek Harness 的官方 sandbox 与审批系统负责执行层面的删除拦
 
 | 方面 | 状态 |
 |---|---|
-| Harness | DeepSeek Harness `dsh-v0.4.0-alpha.1`（2026-12-24 核验；peer 范围 `>=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.2.0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0 \|\| >=0.4.0-alpha.1 <0.5.0-0`）。0.2.3+ 的 `Session.append` 仍无法给非表面事件盖章，但宿主提供 `appendPluginRecord`，它提交的插件记录自带 `ignorable: true`：会话日志审计以 `plugin:dsh-defend/detection` 记录写入并默认开启；`0.1.x` 与 `0.2.0`–`0.2.2` 仍失败关闭式停用（`detection.allowUnmarkedAudit: true` 可显式恢复旧路径）。会话格式 V4 已无 `tool-result` 内容块——本插件从不生产它，两个内容 walker 只为退役的 V3 包裹块保留**只读**回退。已于 2026-12-24 核验（双 typecheck 尺子 + 全量测试 + build + self-contained/artifacts 门 + pack；宿主类型图仅一份）。 |
-| Node | `^22.19.0 \|\| >=24.9.0` |
+| Harness | DeepSeek Harness `>=0.4.0-rc.1 <0.5.0-0`（已对齐 `dsh-v0.4.1-alpha.1`，2026-12-29 核验；覆盖默认 PTC `run_code` 模式下的 `tools/pre-execute` / `tools/post-execute` 扫描与 `appendPluginRecord` 会话审计；会话格式 V4 兼容，仅对退役 V3 包裹块保留只读回退）。 |
+| Node | `^24.22.3 \|\| >=26.13.1` |
 | 平台 | 全部（纯 host；无原生代码、无网络）。破坏性删除守卫要求目标为实时工作目录内的显式绝对路径（旧宿主才回退到 session header），非本地执行 host 一律拒绝；保留 Windows 盘符/挂载语义。system prompt/工具描述上下文默认只审计 |
 | 模型 | 任意（检测发生在内容到达模型之前） |
 

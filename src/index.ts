@@ -888,6 +888,8 @@ export function apply(ctx: Context, config: Config): void {
   // Consumer: the guard consumes the tools/agent waterfalls (pre/post-execute, pre-step) and the optional approval service to render its deny/ask decisions.
   // 放行路径永远透传(绝不占据决策槽);拦截路径不调用 next(),瀑布止于本门禁。
   ctx.on('tools/pre-execute', (exec: ToolExecution, next: () => Promise<PreToolDecision>): Promise<PreToolDecision> => {
+    const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+    if (f?.isDisposed || f?.signal?.aborted) return next()
     const verdict = deleteVerdict(exec)
     if (verdict === undefined) return next()
     logger.warn(`blocked destructive delete on tool ${JSON.stringify(exec.name)}: ${verdict.reason}`)
@@ -899,6 +901,9 @@ export function apply(ctx: Context, config: Config): void {
   // cooperative by design because DSH gives guards no ask result.
   if (action === 'deny') {
     ctx.inject(['tools'], (scope) => {
+      const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
       const tools = scope.get('tools') as unknown as {
         guard?: (guard: (execution: Readonly<ToolExecution>) => string | { reason: string } | undefined) => () => void
       } | undefined
@@ -1137,7 +1142,10 @@ export function apply(ctx: Context, config: Config): void {
     }
 
     ctx.on('system-prompt/assemble', async (_assembly, context, next) => {
+      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (f?.isDisposed || f?.signal?.aborted) return next()
       const presentation = await next()
+      if (f?.isDisposed || f?.signal?.aborted) return presentation
       if (!(detection.scanContexts ?? true)) return presentation
       if (context.agent === undefined || context.session === undefined) return presentation
       const checked = await scanContextSurface({
@@ -1154,6 +1162,8 @@ export function apply(ctx: Context, config: Config): void {
 
     // 1. 工具参数(进入执行体的模型生成参数)——deny/ask 走 pre-execute 决策。
     ctx.on('tools/pre-execute', (exec, next): Promise<PreToolDecision> => {
+      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (f?.isDisposed || f?.signal?.aborted) return next()
       const outcome = scanCollected(argumentsText(exec.arguments, maxScanChars))
       argumentScanCache.set(exec, outcome ?? null)
       if (outcome === undefined) return next()
@@ -1206,6 +1216,8 @@ export function apply(ctx: Context, config: Config): void {
     // 2. 工具结果。先扫描 dispatch 结果以在下游 spill/脱敏写入前拦截，再在下游
     // 决策完成后扫描最终模型可见内容；两者都只在文本确实变化时执行。
     ctx.on('tools/post-execute', async (exec, result, next): Promise<PostToolDecision> => {
+      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (f?.isDisposed || f?.signal?.aborted) return next()
       const session = exec.agent?.session
       const rawCollected = resultText(result, maxScanChars)
       const rawOutcome = scanCollected(rawCollected)
@@ -1297,82 +1309,104 @@ export function apply(ctx: Context, config: Config): void {
     }, { prepend: true })
 
     // 3. 进入模型的消息(agent/pre-step)——block 时 reject 本步。
-    const fiberSignal = (ctx as { fiber?: { signal?: AbortSignal } }).fiber?.signal
-    const fuseSignal = (sig: AbortSignal): AbortSignal =>
-      fiberSignal !== undefined && typeof AbortSignal.any === 'function'
-        ? AbortSignal.any([sig, fiberSignal])
-        : sig
+    // Avoid AbortSignal.any([shortLived, longLivedFiberSignal]) memory leaks in Node 24/26
+    // (DSH 0.4.1 SEAM-G12): link a per-step AbortController and detach listeners in finally.
+    const fiber = (ctx as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+    const fiberSignal = fiber?.signal
+    if (fiber?.isDisposed || fiberSignal?.aborted) return
+    const withScopedSignal = async <T>(
+      sig: AbortSignal,
+      fn: (effectiveSignal: AbortSignal) => Promise<T>,
+    ): Promise<T> => {
+      if (fiberSignal === undefined || fiberSignal === sig) return fn(sig)
+      if (sig.aborted) return fn(sig)
+      if (fiberSignal.aborted) return fn(fiberSignal)
+      const controller = new AbortController()
+      const onSigAbort = () => controller.abort(sig.reason)
+      const onFiberAbort = () => controller.abort(fiberSignal.reason)
+      sig.addEventListener('abort', onSigAbort, { once: true })
+      fiberSignal.addEventListener('abort', onFiberAbort, { once: true })
+      try {
+        return await fn(controller.signal)
+      } finally {
+        sig.removeEventListener('abort', onSigAbort)
+        fiberSignal.removeEventListener('abort', onFiberAbort)
+      }
+    }
 
     ctx.on('agent/pre-step', async (payload, next): Promise<PreStepDecision> => {
+      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (f?.isDisposed || f?.signal?.aborted) return next()
       const decision = await next()
       if (decision.kind !== 'enter') return decision
-      const effectiveSignal = fuseSignal(payload.signal)
-      const session = payload.agent.session
-      if (detection.scanContexts ?? true) {
-        const toolsService = ctx.get('tools') as unknown as {
-          getAll?: (agent: unknown) => readonly ToolDefinition[]
-        } | undefined
-        let definitions: readonly ToolDefinition[] = []
-        try {
-          definitions = toolsService?.getAll?.(payload.agent) ?? []
-        } catch {
-          // A missing root is the tool runtime's own error; the message scan
-          // below still runs and the host fails the step if it cannot dispatch.
+      return withScopedSignal(payload.signal, async (effectiveSignal): Promise<PreStepDecision> => {
+        const session = payload.agent.session
+        if (detection.scanContexts ?? true) {
+          const toolsService = ctx.get('tools') as unknown as {
+            getAll?: (agent: unknown) => readonly ToolDefinition[]
+          } | undefined
+          let definitions: readonly ToolDefinition[] = []
+          try {
+            definitions = toolsService?.getAll?.(payload.agent) ?? []
+          } catch {
+            // A missing root is the tool runtime's own error; the message scan
+            // below still runs and the host fails the step if it cannot dispatch.
+          }
+          if (definitions.length > 0) {
+            const checked = await scanContextSurface({
+              surface: 'tool-description',
+              source: 'tool-description',
+              collected: toolDescriptionsText(definitions, maxScanChars),
+              agent: payload.agent,
+              session,
+              signal: effectiveSignal,
+              turn: payload.turn,
+              step: payload.step,
+            })
+            if (!checked.allowed) return { kind: 'reject' }
+          }
         }
-        if (definitions.length > 0) {
-          const checked = await scanContextSurface({
-            surface: 'tool-description',
-            source: 'tool-description',
-            collected: toolDescriptionsText(definitions, maxScanChars),
-            agent: payload.agent,
-            session,
-            signal: effectiveSignal,
-            turn: payload.turn,
-            step: payload.step,
+        const outcome = scanCollected(messagesText(decision.messages, maxScanChars))
+        if (outcome === undefined) return decision
+        const { report } = outcome
+        const sourceKinds = [...new Set(decision.messages.flatMap((message) => {
+          const kind = (message as unknown as { source?: { kind?: unknown } }).source?.kind
+          return typeof kind === 'string' ? [kind] : []
+        }))]
+        const extra = {
+          turn: payload.turn,
+          step: payload.step,
+          sourceKinds,
+          truncated: outcome.truncated,
+        }
+        const effective = effectiveOutcome(outcome)
+        if (effective.coverageDrives) {
+          const reason = coverageReason(report)
+          logger.warn(`scan budget exhausted in pre-step messages (${report.scannedLength} chars scanned)`)
+          if (effective.action === 'block') return { kind: 'reject' }
+          const approved = await ask(payload.agent, 'agent-message', reason, effectiveSignal, {
+            displayReason: {
+              en: reason,
+              zh: `dsh-defend: 输入超过扫描上限（${report.scannedLength} 字符），其余内容未扫描`,
+            },
           })
-          if (!checked.allowed) return { kind: 'reject' }
+          return approved ? decision : { kind: 'reject' }
         }
-      }
-      const outcome = scanCollected(messagesText(decision.messages, maxScanChars))
-      if (outcome === undefined) return decision
-      const { report } = outcome
-      const sourceKinds = [...new Set(decision.messages.flatMap((message) => {
-        const kind = (message as unknown as { source?: { kind?: unknown } }).source?.kind
-        return typeof kind === 'string' ? [kind] : []
-      }))]
-      const extra = {
-        turn: payload.turn,
-        step: payload.step,
-        sourceKinds,
-        truncated: outcome.truncated,
-      }
-      const effective = effectiveOutcome(outcome)
-      if (effective.coverageDrives) {
-        const reason = coverageReason(report)
-        logger.warn(`scan budget exhausted in pre-step messages (${report.scannedLength} chars scanned)`)
-        if (effective.action === 'block') return Promise.resolve({ kind: 'reject' })
-        return ask(payload.agent, 'agent-message', reason, effectiveSignal, {
+        const verdict = effective.verdict
+        if (verdict === undefined || verdict.action === 'allow') return decision
+        const { family, action: chosen, top } = verdict
+        if (chosen === 'block') {
+          record(session, detectionEvent('message', report, top, family, 'block', undefined, extra))
+          logger.warn(`blocked ${family} in pre-step messages (${top.ruleId})`)
+          return { kind: 'reject' }
+        }
+        const reason = `dsh-defend: message contains a ${family} match (rule ${top.ruleId})`
+        const approved = await ask(payload.agent, 'agent-message', reason, effectiveSignal, {
           displayReason: {
             en: reason,
-            zh: `dsh-defend: 输入超过扫描上限（${report.scannedLength} 字符），其余内容未扫描`,
+            zh: `dsh-defend: 入站消息命中 ${family}（规则 ${top.ruleId}）`,
           },
-        }).then(approved => approved ? decision : { kind: 'reject' })
-      }
-      const verdict = effective.verdict
-      if (verdict === undefined || verdict.action === 'allow') return decision
-      const { family, action: chosen, top } = verdict
-      if (chosen === 'block') {
-        record(session, detectionEvent('message', report, top, family, 'block', undefined, extra))
-        logger.warn(`blocked ${family} in pre-step messages (${top.ruleId})`)
-        return Promise.resolve({ kind: 'reject' })
-      }
-      const reason = `dsh-defend: message contains a ${family} match (rule ${top.ruleId})`
-      return ask(payload.agent, 'agent-message', reason, effectiveSignal, {
-        displayReason: {
-          en: reason,
-          zh: `dsh-defend: 入站消息命中 ${family}（规则 ${top.ruleId}）`,
-        },
-      }).then((approved) => {
+        })
         record(session, detectionEvent('message', report, top, family, 'ask', approved, extra))
         return approved ? decision : { kind: 'reject' }
       })
@@ -1383,6 +1417,8 @@ export function apply(ctx: Context, config: Config): void {
     // Recording `allow` with `enforced: false` is the honest action; the
     // matched rule and severity remain visible in the audit record.
     ctx.on('session/event', (session, event) => {
+      const f = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (f?.isDisposed || f?.signal?.aborted) return
       if (!(detection.scanModelOutput ?? true)) return
       if (event.type !== 'assistant/message') return
       const outcome = scanCollected(messagesText([event.data.message], maxScanChars))
@@ -1410,6 +1446,9 @@ export function apply(ctx: Context, config: Config): void {
     // ask result, so only `block` actions (including critical secrets and
     // rule overrides) are enforced here. Ask remains in the waterfall.
     ctx.inject(['tools'], (scope) => {
+      const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+      if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
       const tools = scope.get('tools') as unknown as {
         guard?: (guard: (execution: Readonly<ToolExecution>) => string | undefined) => () => void
       } | undefined
@@ -1489,6 +1528,7 @@ export function apply(ctx: Context, config: Config): void {
             return [{ type: 'text', text: `dsh-defend: ${view.total} recorded detection(s), ${view.blocked} blocked, ${view.asked} asked.` }]
           },
         },
+        isConcurrencySafe: () => true,
         timeoutMs: 15_000,
         async execute() {
           const counts = summarizeRecords(records)
@@ -1496,12 +1536,18 @@ export function apply(ctx: Context, config: Config): void {
         },
       })
       ctx.inject(['tools'], (scope) => {
+        const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+        const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+        if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
         const tools = scope.get('tools') as import('@deepseek-ai/dsh-tools').ToolRuntime
         scope.effect(() => tools.register(tool), 'dsh-defend: defend_report tool')
       })
     }
     if (config.registerCommand ?? true) {
       ctx.inject(['commands'], (scope) => {
+        const parentFiber = (ctx as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+        const scopeFiber = (scope as unknown as { fiber?: { isDisposed?: boolean; signal?: AbortSignal } }).fiber
+        if (parentFiber?.isDisposed || parentFiber?.signal?.aborted || scopeFiber?.isDisposed || scopeFiber?.signal?.aborted) return
         const commands = scope.get('commands')
         if (commands === undefined) return
         scope.effect(() => commands.register({

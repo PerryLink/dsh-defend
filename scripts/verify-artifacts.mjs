@@ -27,8 +27,8 @@ for (const rel of required) {
 }
 
 // 1. Syntax-check the bundle (plain Node parse; no execution).
-execFileSync(process.execPath, ['--check', path.join(root, 'lib/index.js')], { stdio: 'inherit' })
-execFileSync(process.execPath, ['--check', path.join(root, 'lib/detect.js')], { stdio: 'inherit' })
+execFileSync(process.execPath, ['--check', path.join(root, 'lib/index.js')], { stdio: 'inherit', windowsHide: true })
+execFileSync(process.execPath, ['--check', path.join(root, 'lib/detect.js')], { stdio: 'inherit', windowsHide: true })
 
 // 2. The ESM host face must import under plain Node (no tsx, no checkout paths).
 const index = await import(pathToFileURL(path.join(root, 'lib/index.js')).href)
