@@ -24,7 +24,8 @@
       "types": "./lib/types/detect/index.d.ts",
       "default": "./lib/detect.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
   },
   "files": [
     "lib",
@@ -36,12 +37,11 @@
     "AGENTS.md",
     "THIRD_PARTY_NOTICES.md",
     "README.md",
-    "README.en.md",
-    "README.es.md",
-    "README.pt.md",
-    "README.hi.md",
+    "README-*.md",
     "LICENSE",
+    "docs/*.md",
     "docs/assets/*",
+    "locale/*.json",
     "capability.json"
   ],
   "sideEffects": false,
@@ -187,6 +187,7 @@
     "@perrylink/dsh-core": "^0.1.0"
   },
   "scripts": {
+    "check": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run check:readmes && pnpm run verify:self-contained && pnpm run verify:artifacts",
     "build": "node scripts/prepare.mjs",
     "prepare": "node scripts/prepare.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",

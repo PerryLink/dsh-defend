@@ -1,13 +1,25 @@
-// Five-language README sync gate: every README must carry the same number of
+// Eleven-language README sync gate: every README must carry the same number of
 // `## ` sections as the Chinese source, state the install command, contain
-// every configuration-table key, and reference the shared visual assets.
-// Section headings may be translated; the Chinese file is the source of truth.
+// every configuration-table key, reference the shared visual assets, and link
+// to all 10 peer language READMEs.
 import { readFileSync, existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)))
-const FILES = ['README.md', 'README.en.md', 'README.es.md', 'README.pt.md', 'README.hi.md']
+const FILES = [
+  'README.md',
+  'README-en.md',
+  'README-zh-TW.md',
+  'README-ja.md',
+  'README-ko.md',
+  'README-hi.md',
+  'README-es.md',
+  'README-pt.md',
+  'README-fr.md',
+  'README-de.md',
+  'README-ru.md',
+]
 const INSTALL_COMMAND = 'dsh plugin --profile web add dsh-defend'
 const SHARED_ASSETS = [
   'docs/assets/dsh-defend-flow-v5-light.svg',
@@ -27,11 +39,9 @@ const read = (file) => {
 
 const sectionCount = (text) => (text.match(/^## /gmu) ?? []).length
 
-// Configuration-table keys: every backtick-quoted token in the first cell of
-// each row under the "## Configuration" section (until the next `## ` heading).
 const configKeysOf = (text) => {
   const lines = text.split(/\r?\n/u)
-  const start = lines.findIndex(line => /^##\s+(?:Configuration|配置)\s*$/u.test(line))
+  const start = lines.findIndex(line => /^##\s+(?:Configuration|配置|設定|설정|कॉन्फ़िगरेशन|Configuración|Configuração|Konfiguration|Конфигурация)\s*$/u.test(line))
   if (start === -1) return []
   const end = lines.findIndex((line, index) => index > start && /^##\s+/u.test(line))
   const section = lines.slice(start, end === -1 ? undefined : end)
@@ -69,6 +79,11 @@ for (let index = 0; index < FILES.length; index++) {
   }
   for (const asset of SHARED_ASSETS) {
     if (!text.includes(asset)) failures.push(`${file}: missing shared asset ${asset}`)
+  }
+  for (const peer of FILES) {
+    if (peer !== file && !text.includes(`(${peer})`)) {
+      failures.push(`${file}: missing peer language link (${peer})`)
+    }
   }
 }
 

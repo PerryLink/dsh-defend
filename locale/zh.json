@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "注入防御",
+    "description": "DeepSeek Harness 的提示注入、越狱与密钥泄露防护：确定性 Aho-Corasick/正则扫描覆盖消息、提示词、工具参数与输出，支持 allow/ask/block 裁决、脱敏审计与 /defend 命令。",
+    "detail": "docs/MARKET-zh.md"
+  }
+}

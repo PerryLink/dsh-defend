@@ -28,7 +28,7 @@
 [![npm downloads](https://img.shields.io/npm/dm/dsh-defend)](https://www.npmjs.com/package/dsh-defend)
 [![dshfind](https://dshfind.com/api/badge/PerryLink/dsh-defend?metric=downloads&lang=zh)](https://dshfind.com/zh/plugins/PerryLink/dsh-defend?ref=badge)
 
-[简体中文](README.md) · [English](README.en.md) · [Español](README.es.md) · [Português](README.pt.md) · [हिन्दी](README.hi.md)
+**简体中文** · [English](README-en.md) · [繁體中文](README-zh-TW.md) · [日本語](README-ja.md) · [한국어](README-ko.md) · [हिन्दी](README-hi.md) · [Español](README-es.md) · [Português](README-pt.md) · [Français](README-fr.md) · [Deutsch](README-de.md) · [Русский](README-ru.md)
 
 ```sh
 dsh plugin --profile <name> add dsh-defend

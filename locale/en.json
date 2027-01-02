@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Defend",
+    "description": "Prompt-injection, jailbreak, and secret-leak defense for DeepSeek Harness: deterministic Aho-Corasick/regex scanning across messages, prompts, tools, and outputs with allow/ask/block guards, sanitized audit records, defend_report, and /defend commands.",
+    "detail": "docs/MARKET-en.md"
+  }
+}
